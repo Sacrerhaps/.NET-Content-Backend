@@ -1,0 +1,131 @@
+@page
+@model ContentBackend.Web.Pages.Admin.ContentModel
+@{
+    ViewData["Title"] = "Page content";
+    var current = Model.Current;
+    var imagesTab = ContentBackend.Web.Pages.Admin.ContentModel.ImagesTab;
+    var rtl = ContentBackend.Web.Infrastructure.Localization.SupportedCultures.IsRightToLeft(Model.Tab);
+}
+
+<p class="muted" style="margin-top:0;">
+    The texts and images of the fixed pages. Pick a page first, then a language; the screen
+    shows only that page's fields in that language. If you empty a field, the page goes back
+    to its own default. Save stores only the fields on the screen.
+</p>
+
+@* One page at a time, so an editor never scrolls from one page into another. *@
+<nav class="content-toc" aria-label="Pages">
+    @foreach (var sec in Model.Pages)
+    {
+        <a href="?key=@sec.Key&amp;lang=@(Model.Tab == imagesTab && !sec.Slots.Any(s => !s.IsText) ? SupportedCultures.Default : Model.Tab)"
+           class="@(sec.Key == current.Key ? "is-active" : null)"
+           aria-current="@(sec.Key == current.Key ? "page" : null)">@sec.Title</a>
+    }
+</nav>
+
+@* One language at a time, the images on their own tab. *@
+<nav class="content-tabs" aria-label="Language">
+    @foreach (var (code, label) in ContentBackend.Web.Pages.Admin.ContentModel.TabOrder)
+    {
+        <a href="?key=@current.Key&amp;lang=@code" class="@(Model.Tab == code ? "is-active" : null)" aria-current="@(Model.Tab == code ? "page" : null)">@label</a>
+    }
+    @if (Model.HasImages)
+    {
+        <a href="?key=@current.Key&amp;lang=@imagesTab" class="@(Model.Tab == imagesTab ? "is-active" : null)" aria-current="@(Model.Tab == imagesTab ? "page" : null)">@(current.Slots.Any(s => s.Kind == ContentBackend.Web.Data.SlotKind.Toggle) ? "Images and settings" : "Images")</a>
+    }
+</nav>
+
+<section id="sec-@current.Key" class="content-sec">
+    <form method="post">
+        <h2 style="font-size:1.05rem;margin:0 0 .2rem;">@current.Title</h2>
+        <p class="muted" style="margin:0 0 1rem;font-size:.85rem;">
+            <a href="@Model.PublicUrl" target="_blank" rel="noopener">@Model.PublicUrl</a> (open the page)
+        </p>
+
+        @if (Model.Saved && Model.SavedPage == current.Key)
+        {
+            <p class="alert alert--ok" style="background:rgba(124,138,88,.16);border:1px solid rgba(124,138,88,.4);color:#4e5232;border-radius:10px;padding:.7rem 1rem;">Saved. @Model.SavedDetail</p>
+        }
+
+        @if (Model.Rows.Count == 0)
+        {
+            <p class="muted">This page has no fields on this tab.</p>
+        }
+
+        @for (var field = 0; field < Model.Rows.Count; field++)
+        {
+            var row = Model.Rows[field];
+            var slot = current.Slots.First(s => s.Key == row.Slot);
+            <input type="hidden" name="Rows[@field].Page" value="@row.Page" />
+            <input type="hidden" name="Rows[@field].Slot" value="@row.Slot" />
+            <input type="hidden" name="Rows[@field].Culture" value="@row.Culture" />
+            if (slot.IsText)
+            {
+                <div class="afield" style="margin-bottom:1.2rem;">
+                    <label for="field-@field" style="display:block;margin-bottom:.35rem;">@slot.Label</label>
+                    @if (!string.IsNullOrWhiteSpace(slot.Hint))
+                    {
+                        <span class="muted" style="font-size:.8rem;display:block;margin-bottom:.4rem;">@slot.Hint</span>
+                    }
+                    @* Arabic is written right to left: a field that does not know it puts
+                       punctuation and inline Latin words at the wrong end. The panel itself
+                       stays left to right. *@
+                    @{
+                        var hasSource = Model.Source.TryGetValue(slot.Key, out var source) && !string.IsNullOrWhiteSpace(source);
+                        var rowsCount = slot.Kind == ContentBackend.Web.Data.SlotKind.Paragraph
+                            ? Math.Clamp(Math.Max(row.Value?.Length ?? 0, source?.Length ?? 0) / 70 + 2, 4, 18)
+                            : 1;
+                    }
+                    @* Another language than the default: the default text beside the field, as the
+                       translator's source. Under the field it pushed every field apart. *@
+                    <div class="@(hasSource ? "content-pair" : null)">
+                        @if (hasSource)
+                        {
+                            <div class="content-source" lang="@SupportedCultures.Default">@source</div>
+                        }
+                        <div>
+                            @if (slot.Kind == ContentBackend.Web.Data.SlotKind.Paragraph)
+                            {
+                                <textarea id="field-@field" name="Rows[@field].Value" rows="@rowsCount" lang="@(Model.Tab == imagesTab ? null : Model.Tab)" dir="@(rtl ? "rtl" : null)">@row.Value</textarea>
+                            }
+                            else
+                            {
+                                <input id="field-@field" name="Rows[@field].Value" value="@row.Value" lang="@(Model.Tab == imagesTab ? null : Model.Tab)" dir="@(rtl ? "rtl" : null)" />
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+            else if (slot.Kind == ContentBackend.Web.Data.SlotKind.Toggle)
+            {
+                <div class="afield" style="margin-bottom:1.2rem;max-width:22rem;">
+                    <label for="field-@field" style="display:block;margin-bottom:.35rem;">@slot.Label</label>
+                    @if (!string.IsNullOrWhiteSpace(slot.Hint))
+                    {
+                        <span class="muted" style="font-size:.8rem;display:block;margin-bottom:.4rem;">@slot.Hint</span>
+                    }
+                    <select id="field-@field" name="Rows[@field].Value">
+                        <option value="1" selected="@(row.Value == "1")">Show</option>
+                        <option value="0" selected="@(row.Value != "1")">Hide</option>
+                    </select>
+                </div>
+            }
+            else
+            {
+                @await Html.PartialAsync("_ImagePicker", new ContentBackend.Web.Models.ImagePickerField
+                {
+                    Name = $"Rows[{field}].Value",
+                    Label = slot.Label,
+                    Value = row.Value,
+                    Hint = slot.Hint,
+                    Library = Model.Library,
+                })
+            }
+        }
+
+        @if (Model.Rows.Count > 0)
+        {
+            <button type="submit" class="abtn abtn--primary">Save</button>
+        }
+    </form>
+</section>

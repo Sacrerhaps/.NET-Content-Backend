@@ -1,0 +1,95 @@
+@page "/admin/products/edit"
+@model ContentBackend.Web.Pages.Admin.ProductEditModel
+@{
+    ViewData["Title"] = Model.IsNew ? "New product" : "Edit product";
+    ViewData["Narrow"] = true;
+}
+
+<form method="post">
+    <input type="hidden" asp-for="Input.Id" />
+    <div asp-validation-summary="ModelOnly" class="aerror"></div>
+
+    <div class="afield">
+        <label asp-for="Input.Name"></label>
+        <input asp-for="Input.Name" />
+        <span asp-validation-for="Input.Name" class="aerror"></span>
+    </div>
+
+    <div class="afield">
+        <label asp-for="Input.Slug"></label>
+        <input asp-for="Input.Slug" placeholder="Leave empty to build it from the name" />
+        <span asp-validation-for="Input.Slug" class="aerror"></span>
+    </div>
+
+    <div class="afield">
+        <label asp-for="Input.Category"></label>
+        <input asp-for="Input.Category" placeholder="Tableware" />
+    </div>
+
+    <div class="afield">
+        <label asp-for="Input.Tagline"></label>
+        <input asp-for="Input.Tagline" />
+    </div>
+
+    <div class="afield">
+        <label asp-for="Input.Description"></label>
+        <textarea asp-for="Input.Description" rows="4"></textarea>
+    </div>
+
+    <div class="afield">
+        <label asp-for="Input.Facts"></label>
+        <textarea asp-for="Input.Facts" rows="4" placeholder="Clay: Stoneware&#10;Capacity: 300 ml&#10;Care: Dishwasher safe"></textarea>
+        @* Fact lines are read as "Label: Value"; a line without a colon is printed without a
+           label on the product page. This preview lets the editor see that without opening
+           the live page. With JavaScript off the block stays hidden and the form still works. *@
+        <div data-facts-preview data-target="Input_Facts" hidden>
+            <span class="muted" style="font-size:0.8rem;">This is how it prints on the product page:</span>
+            <div data-facts-rows style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.4rem;"></div>
+        </div>
+    </div>
+
+    @await Html.PartialAsync("_ImagePicker", new ContentBackend.Web.Models.ImagePickerField
+    {
+        Name = "Input.Image",
+        Label = "Image",
+        Value = Model.Input.Image,
+        Hint = "Recommended size: 1200 x 1800 px, portrait (2:3). In the product list it is cropped from the middle into a narrow, tall card; on the product page it shows uncropped. Put the subject in the centre.",
+        Library = Model.MediaLibrary,
+    })
+
+    @await Html.PartialAsync("_ImagePicker", new ContentBackend.Web.Models.ImagePickerField
+    {
+        Name = "Input.Banner",
+        Label = "Banner image (top of the page, wide)",
+        Value = Model.Input.Banner,
+        Hint = "The product image is portrait, and a portrait photograph zooms in too far as a wide banner background. Pick a landscape image here. Recommended size: 2400 x 900 px, wide landscape; it is cropped to portrait on a phone, so keep the subject in the middle. If empty, the page uses a plain header.",
+        Library = Model.MediaLibrary,
+    })
+
+    @await Html.PartialAsync("_ImagePicker", new ContentBackend.Web.Models.ImagePickerField
+    {
+        Name = "Input.DetailImage",
+        Label = "Product page image (optional)",
+        Value = Model.Input.DetailImage,
+        Hint = "The photograph beside the text on the product page, when it should differ from the card's. If empty, the card image is used. Portrait, 4:5.",
+        Library = Model.MediaLibrary,
+    })
+
+    <div style="display:flex;gap:2rem;align-items:center;flex-wrap:wrap;">
+        <div class="afield" style="margin:0;width:120px;">
+            <label asp-for="Input.SortOrder"></label>
+            <input asp-for="Input.SortOrder" type="number" />
+            @* An empty field makes the binder add an error, and without a place to print it
+               the save looked like it silently did nothing. *@
+            <span asp-validation-for="Input.SortOrder" class="aerror"></span>
+        </div>
+        <label class="checkbox" style="margin:0;">
+            <input asp-for="Input.IsPublished" type="checkbox" /> Published
+        </label>
+    </div>
+
+    <div style="display:flex;gap:0.6rem;margin-top:1.6rem;">
+        <button type="submit" class="abtn abtn--primary">Save</button>
+        <a class="abtn" href="/admin/products">Cancel</a>
+    </div>
+</form>

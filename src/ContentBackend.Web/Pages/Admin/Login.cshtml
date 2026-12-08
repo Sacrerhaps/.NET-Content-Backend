@@ -1,0 +1,34 @@
+@page
+@model ContentBackend.Web.Pages.Admin.LoginModel
+@{
+    ViewData["Title"] = "Sign in";
+    Layout = "_AdminAuthLayout";
+}
+
+<div class="auth-card">
+    <h1 class="auth-card__brand">Content Backend<span>Admin</span></h1>
+    <p class="auth-card__sub">Sign in to manage the content.</p>
+
+    <form method="post">
+        <div asp-validation-summary="ModelOnly" class="aerror"></div>
+        <div class="afield">
+            <label asp-for="Input.Email">Email</label>
+            @* type="text", not "email": some browsers refuse to submit a form whose address has
+               non-ASCII letters, and the button looks dead. Accounts may carry such letters
+               (Identity:ExtraUserNameCharacters), so the browser must not block them. *@
+            <input asp-for="Input.Email" type="text" inputmode="email"
+                   autocomplete="username" spellcheck="false" autocapitalize="none" autofocus />
+            <span asp-validation-for="Input.Email" class="aerror"></span>
+        </div>
+        <div class="afield">
+            <label asp-for="Input.Password">Password</label>
+            <input asp-for="Input.Password" type="password" autocomplete="current-password" />
+            <span asp-validation-for="Input.Password" class="aerror"></span>
+        </div>
+        <label class="checkbox">
+            <input asp-for="Input.RememberMe" type="checkbox" /> Remember me
+        </label>
+        <button type="submit" class="abtn abtn--primary">Sign in</button>
+    </form>
+    <p class="auth-card__alt"><a href="/admin/forgot">Forgot your password?</a></p>
+</div>

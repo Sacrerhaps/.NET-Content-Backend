@@ -1,0 +1,102 @@
+@page "/admin/translations/edit"
+@model ContentBackend.Web.Pages.Admin.TranslationEditModel
+@{
+    ViewData["Title"] = "Translation";
+    string LangName(string c) => c switch { "en" => "English", "es" => "Spanish", "tr" => "Turkish", "ar" => "Arabic", _ => c.ToUpperInvariant() };
+    // Arabic is written right to left. A field that does not know it puts punctuation and
+    // inline Latin words at the wrong end, and the translator cannot see the text as it will
+    // be published. The panel itself stays left to right; only the translation field flips.
+    var fieldRtl = SupportedCultures.IsRightToLeft(Model.Culture);
+    string Chip(int filled, int total) => filled == 0 ? "chip chip--muted" : filled < total ? "chip chip--warn" : "chip chip--ok";
+}
+
+@* One content, one language on screen, the source text beside each field rather than above
+   it (stacked blocks in a narrow column are hard to work in). The language tabs switch
+   language without going back to the list. *@
+<p class="muted" style="margin-top:0;"><a href="/admin/translations">&larr; Translations</a></p>
+<h2 style="font-weight:500;margin:.2rem 0 .2rem;">@Model.Heading</h2>
+
+<nav class="content-tabs" aria-label="Language">
+    @foreach (var (culture, filled, total) in Model.Languages)
+    {
+        <a href="?type=@Model.Type&amp;id=@Model.Id&amp;culture=@culture" class="@(culture == Model.Culture ? "is-active" : null)" aria-current="@(culture == Model.Culture ? "page" : null)">
+            @LangName(culture) <span class="@Chip(filled, total)">@filled/@total</span>
+        </a>
+    }
+</nav>
+
+<p class="muted" style="margin:1rem 0 1.2rem;max-width:90ch;">The English source is on the left and the @LangName(Model.Culture) text on the right. A field you leave empty shows in English on the site. Lines such as <code>[image: ...]</code> in the text are pictures and need to be carried into the translation too.</p>
+
+@if (Model.Saved)
+{
+    <p class="alert alert--ok" style="background:rgba(124,138,88,.16);border:1px solid rgba(124,138,88,.4);color:#4e5232;border-radius:10px;padding:.7rem 1rem;">Saved.</p>
+}
+
+<form method="post" class="tr-form">
+    <input type="hidden" name="type" value="@Model.Type" />
+    <input type="hidden" name="id" value="@Model.Id" />
+    <input type="hidden" name="culture" value="@Model.Culture" />
+
+    @foreach (var field in Model.Fields)
+    {
+        var translated = !string.IsNullOrWhiteSpace(field.Current);
+        var rows = field.IsBody ? 12 : Math.Clamp(field.Base.Length / 70 + 2, 2, 12);
+        <div class="afield tr-row" data-imgguard data-hdrguard data-target="@field.TextareaId">
+            <label class="tr-row__head" for="@field.TextareaId">
+                @field.Label
+                <span class="@(translated ? "chip chip--ok" : "chip chip--muted")">@(translated ? "Translated" : "English")</span>
+                @* Only a body field renders its text through TextBlocks.Blocks, so only there
+                   does a dropped marker cost a photograph. The count is live (admin.js). *@
+                @if (field.IsBody && field.BaseImages > 0)
+                {
+                    <span class="@(field.DropsImages ? "chip chip--warn" : "chip chip--muted")"
+                          data-imgguard-chip
+                          data-imgguard-source="@field.BaseImages">Images: source @field.BaseImages, translation <span data-imgguard-count>@field.CurrentImages</span></span>
+                }
+                @* A "## " line splits the body into sections; if the translation drops one,
+                   the page structure in that language breaks, silently. *@
+                @if (field.IsBody && field.BaseHeadings > 0)
+                {
+                    <span class="@(field.DropsHeadings ? "chip chip--warn" : "chip chip--muted")"
+                          data-hdrguard-chip
+                          data-hdrguard-source="@field.BaseHeadings">Headings: source @field.BaseHeadings, translation <span data-hdrguard-count>@field.CurrentHeadings</span></span>
+                }
+            </label>
+            <div class="tr-row__pair">
+                <div class="tr-row__src" lang="@SupportedCultures.Default">
+                    <span class="tr-row__tag">English</span>
+                    <div class="tr-row__text">@field.Base</div>
+                </div>
+                <div class="tr-row__dst">
+                    <span class="tr-row__tag">@LangName(Model.Culture)</span>
+                    <textarea id="@field.TextareaId" name="Values[@field.Name]" rows="@rows"
+                              lang="@Model.Culture" dir="@(fieldRtl ? "rtl" : null)">@field.Current</textarea>
+                    @if (field.IsBody)
+                    {
+                        @await Html.PartialAsync("_BodyImages", new ContentBackend.Web.Models.BodyImageField
+                        {
+                            TargetId = field.TextareaId,
+                            Label = "Insert an image into " + field.Label,
+                            Library = Model.MediaLibrary,
+                        })
+                    }
+                </div>
+            </div>
+            @if (field.IsBody && field.BaseImages > 0)
+            {
+                <p class="aerror" data-imgguard-warn style="margin:.1rem 0 .4rem;@(field.DropsImages ? null : "display:none;")">This translation is missing <span data-imgguard-missing>@(field.BaseImages - field.CurrentImages)</span> image(s). If you save it like this, those images will not show on the @LangName(Model.Culture) page.</p>
+                <p class="muted" data-imgguard-hint style="font-size:.82rem;margin:.1rem 0 .4rem;@(!field.DropsImages && !translated ? null : "display:none;")">The source has @field.BaseImages image(s). If you translate this field, add the images too, or the translation is published without them.</p>
+            }
+            @if (field.IsBody && field.BaseHeadings > 0)
+            {
+                <p class="aerror" data-hdrguard-warn style="margin:.1rem 0 .4rem;@(field.DropsHeadings ? null : "display:none;")">This translation is missing <span data-hdrguard-missing>@(field.BaseHeadings - field.CurrentHeadings)</span> section heading(s). Headings are lines that start with <code>## </code>; if they are not carried over, the sections of the page are lost in this language.</p>
+            }
+        </div>
+    }
+
+    @* The save stays in reach at the bottom of the window however long the text is. *@
+    <div class="tr-actions">
+        <button type="submit" class="abtn abtn--primary">Save translation</button>
+        <a class="abtn" href="/admin/translations">Back to the list</a>
+    </div>
+</form>

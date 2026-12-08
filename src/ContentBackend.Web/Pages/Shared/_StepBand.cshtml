@@ -1,0 +1,44 @@
+@model IReadOnlyList<ContentBackend.Web.Infrastructure.TextBlocks.BodySection>
+@using ContentBackend.Web.Infrastructure
+@* The alternating step band: one step per "## eyebrow | title" section of a body, its first
+   image beside the text, every second step mirrored. A step without an image is centred
+   (--solo). *@
+<div class="steps__list shell">
+    @{ var pictured = 0; }
+    @for (var i = 0; i < Model.Count; i++)
+    {
+        var s = Model[i];
+        var photos = s.Blocks.Where(b => b.Kind == TextBlocks.BlockKind.Image).ToList();
+        var paras = s.Blocks.Where(b => b.Kind == TextBlocks.BlockKind.Paragraph).ToList();
+        var photo = photos.Count > 0 ? photos[0].Value : null;
+        // Only steps with an image take turns left and right; a text-only step sits in the
+        // middle and does not break the rhythm of the ones around it.
+        var mirrored = photo is not null && pictured++ % 2 == 1;
+        <section class="steps__item@(photo is null ? " steps__item--solo" : null)@(mirrored ? " steps__item--reverse" : null)">
+            @if (photo is not null)
+            {
+                <figure class="steps__media">
+                    <img src="@photo" alt="@s.Title" sizes="(max-width: 820px) 100vw, 480px" loading="lazy" decoding="async" />
+                </figure>
+            }
+            <div class="steps__body">
+                @if (!string.IsNullOrWhiteSpace(s.Eyebrow))
+                {
+                    <p class="eyebrow">@s.Eyebrow</p>
+                }
+                <h2 class="steps__item-title">@s.Title</h2>
+                <div class="prose">
+                    @foreach (var para in paras)
+                    {
+                        <p>@TextBlocks.Inline(para.Value)</p>
+                    }
+                </div>
+                @* Any further image in the same step. The first one is the step's picture. *@
+                @foreach (var extra in photos.Skip(1))
+                {
+                    <figure class="post__figure"><img src="@extra.Value" alt="" loading="lazy" decoding="async" /></figure>
+                }
+            </div>
+        </section>
+    }
+</div>

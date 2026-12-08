@@ -1,0 +1,70 @@
+@page
+@model ContentBackend.Web.Pages.Admin.AccountModel
+@{
+    ViewData["Title"] = "Account";
+    ViewData["Narrow"] = true;
+}
+
+<div>
+    @if (!string.IsNullOrEmpty(Model.Notice))
+    {
+        <p class="alert alert--ok" style="background:rgba(124,138,88,.16);border:1px solid rgba(124,138,88,.4);color:#4e5232;border-radius:10px;padding:.7rem 1rem;">@Model.Notice</p>
+    }
+
+    <p class="muted" style="margin-top:0;">
+        You are signed in as <strong>@Model.CurrentEmail</strong>. This account is the only
+        administrator of the panel.
+    </p>
+
+    <section style="margin:2rem 0 2.6rem;">
+        <h2 style="font-size:1.1rem;margin-bottom:.25rem;">Change password</h2>
+        <p class="muted" style="margin-top:0;">At least 12 characters, with upper and lower case letters, a digit and a symbol.</p>
+        <form method="post" asp-page-handler="Password">
+            <div asp-validation-summary="ModelOnly" class="aerror"></div>
+            @foreach (var error in ViewData.ModelState["Password"]?.Errors ?? [])
+            {
+                <p class="aerror">@error.ErrorMessage</p>
+            }
+            <div class="afield">
+                <label asp-for="Password.Current">Current password</label>
+                <input asp-for="Password.Current" type="password" autocomplete="current-password" />
+                <span asp-validation-for="Password.Current" class="aerror"></span>
+            </div>
+            <div class="afield">
+                <label asp-for="Password.New">New password</label>
+                <input asp-for="Password.New" type="password" autocomplete="new-password" />
+                <span asp-validation-for="Password.New" class="aerror"></span>
+            </div>
+            <div class="afield">
+                <label asp-for="Password.Confirm">New password (again)</label>
+                <input asp-for="Password.Confirm" type="password" autocomplete="new-password" />
+                <span asp-validation-for="Password.Confirm" class="aerror"></span>
+            </div>
+            <button type="submit" class="abtn abtn--primary">Update password</button>
+        </form>
+    </section>
+
+    <section style="margin-bottom:2.6rem;">
+        <h2 style="font-size:1.1rem;margin-bottom:.25rem;">Change sign-in email</h2>
+        <p class="muted" style="margin-top:0;">
+            Choose an address that is actually read: the "Forgot your password?" link is sent to it.
+        </p>
+        <form method="post" asp-page-handler="Email">
+            @foreach (var error in ViewData.ModelState["Email"]?.Errors ?? [])
+            {
+                <p class="aerror">@error.ErrorMessage</p>
+            }
+            <div class="afield">
+                <label asp-for="Email.New">New email</label>
+                <input asp-for="Email.New" type="text" inputmode="email" autocomplete="email" />
+                <span asp-validation-for="Email.New" class="aerror"></span>
+            </div>
+            <div class="afield">
+                <label asp-for="Email.CurrentPassword">Current password</label>
+                <input asp-for="Email.CurrentPassword" type="password" autocomplete="current-password" />
+                <span asp-validation-for="Email.CurrentPassword" class="aerror"></span>
+            </div>
+            <button type="submit" class="abtn">Update email</button>
+        </form>
+    </section>
+</div>

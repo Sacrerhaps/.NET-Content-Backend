@@ -1,0 +1,172 @@
+@page
+@model ContentBackend.Web.Pages.Admin.MediaModel
+@{
+    ViewData["Title"] = "Media";
+}
+
+<style>
+    /* Where a file is used must be readable without a mouse: that list used to live in a
+       title attribute, so touch and keyboard users never saw it. <details> opens it with no
+       script (the CSP gives style-src 'unsafe-inline' but not script-src). */
+    .media-item__used {
+        padding: 0 0.7rem;
+        margin: 0.2rem 0 0.4rem;
+    }
+
+    .media-item__used > summary {
+        font-size: 0.76rem;
+        color: var(--muted);
+        cursor: pointer;
+    }
+
+    .media-item__used ul {
+        list-style: none;
+        margin: 0.35rem 0 0;
+        padding: 0;
+    }
+
+    .media-item__used li {
+        font-size: 0.74rem;
+        color: var(--muted);
+        padding: 0.15rem 0;
+        border-top: 1px solid var(--line);
+        word-break: break-word;
+    }
+
+    /* The forced delete lives only inside this warning, so nobody can reach it before
+       reading what it would break. */
+    .media-warn {
+        max-width: 620px;
+    }
+
+    .media-warn ul {
+        margin: 0.4rem 0 0.7rem;
+        padding-left: 1.1rem;
+        font-size: 0.85rem;
+    }
+
+    .media-warn__actions {
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+</style>
+
+<form method="post" asp-page-handler="Upload" enctype="multipart/form-data" class="media-upload">
+    <input type="file" name="Upload" accept="image/*" required />
+    <button type="submit" class="abtn abtn--primary">Upload image</button>
+</form>
+@if (Model.Error is not null)
+{
+    <p class="aerror">@Model.Error</p>
+}
+@if (Model.Notice is not null)
+{
+    <p class="aalert">@Model.Notice</p>
+}
+@if (Model.PendingDelete is not null)
+{
+    <section id="delete-warning" class="aalert media-warn" role="alert">
+        <p style="margin:0 0 .4rem;"><strong>@Model.PendingDelete.OriginalName</strong> was not deleted because the site still uses this file.</p>
+        <p class="muted" style="margin:0;">If you delete it, the image breaks in these places and visitors get a 404:</p>
+        <ul>
+            @foreach (var where in Model.PendingDeleteUsage)
+            {
+                <li>@where</li>
+            }
+        </ul>
+        <div class="media-warn__actions">
+            <a class="abtn" asp-page="/Admin/Media">Cancel</a>
+            <form method="post" asp-page-handler="Delete" data-confirm="This file is used in @Model.PendingDeleteUsage.Count place(s). Delete it anyway?">
+                <input type="hidden" name="id" value="@Model.PendingDelete.Id" />
+                <input type="hidden" name="force" value="true" />
+                <button class="abtn abtn--danger" type="submit">Delete anyway</button>
+            </form>
+        </div>
+        <p class="muted" style="margin:.5rem 0 0;font-size:.8rem;">Safer: first pick a different image in the places above, then delete this file.</p>
+    </section>
+}
+<p class="muted" style="font-size:.85rem;">Upload an image. It appears at once in the image picker on the product, page and page content screens.</p>
+
+<h2 style="font-size:1.05rem;margin:1.6rem 0 .6rem;">Your uploads</h2>
+@if (Model.Items.Count == 0)
+{
+    <div class="admin-table-wrap"><p class="admin-empty">Nothing uploaded yet. The images that ship with the site are below.</p></div>
+}
+else
+{
+    <div class="media-grid">
+        @foreach (var item in Model.Items)
+        {
+            <figure class="media-item">
+                <img src="@item.Url" alt="@item.OriginalName" loading="lazy" />
+                <figcaption class="media-item__name" title="@item.OriginalName">@item.OriginalName</figcaption>
+                @{
+                    var usedIn = Model.Usage.TryGetValue(item.Url, out var places) ? places : [];
+                }
+                @if (usedIn.Count > 0)
+                {
+                    <details class="media-item__used">
+                        <summary>Used in @usedIn.Count place(s)</summary>
+                        <ul>
+                            @foreach (var where in usedIn)
+                            {
+                                <li>@where</li>
+                            }
+                        </ul>
+                    </details>
+                }
+                else
+                {
+                    <p class="muted media-item__usage" style="padding:0 .7rem;">Not used anywhere</p>
+                }
+                <div class="media-item__actions">
+                    <button class="abtn" type="button" data-copy="@item.Url">Copy URL</button>
+                    @* A file in use gets no browser confirm here: the server answers with the
+                       warning above, which is the real question. An unused file is a single
+                       click, so it keeps the data-confirm courtesy. *@
+                    <form method="post" asp-page-handler="Delete" data-confirm="@(usedIn.Count > 0 ? (string?)null : $"Delete \"{item.OriginalName}\"?")">
+                        <input type="hidden" name="id" value="@item.Id" />
+                        <button class="abtn abtn--danger" type="submit">Delete</button>
+                    </form>
+                </div>
+            </figure>
+        }
+    </div>
+}
+
+<h2 style="font-size:1.05rem;margin:2.4rem 0 .3rem;">Site images (@Model.SiteImages.Count)</h2>
+<p class="muted" style="margin:0 0 .9rem;font-size:.85rem;max-width:72ch;">
+    The images that ship with the site, used by the products and the fixed pages.
+    They cannot be deleted here. To replace one, upload a new image and pick it where the old one is used.
+</p>
+<div class="media-grid">
+    @foreach (var item in Model.SiteImages)
+    {
+        var usedIn = Model.Usage.TryGetValue(item.Url, out var places) ? places : [];
+        <figure class="media-item">
+            <img src="@item.Url" alt="@item.OriginalName" loading="lazy" />
+            <figcaption class="media-item__name" title="@item.OriginalName">@item.OriginalName</figcaption>
+            @if (usedIn.Count > 0)
+            {
+                <details class="media-item__used">
+                    <summary>Used in @usedIn.Count place(s)</summary>
+                    <ul>
+                        @foreach (var where in usedIn)
+                        {
+                            <li>@where</li>
+                        }
+                    </ul>
+                </details>
+            }
+            else
+            {
+                <p class="muted media-item__usage" style="padding:0 .7rem;">Not used right now</p>
+            }
+            <div class="media-item__actions">
+                <button class="abtn" type="button" data-copy="@item.Url">Copy URL</button>
+            </div>
+        </figure>
+    }
+</div>

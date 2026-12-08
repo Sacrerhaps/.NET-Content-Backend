@@ -1,0 +1,36 @@
+@page
+@model ContentBackend.Web.Pages.Admin.ResetModel
+@{
+    ViewData["Title"] = "New password";
+    Layout = "_AdminAuthLayout";
+}
+
+<div class="auth-card">
+    <h1 class="auth-card__brand">Content Backend<span>Admin</span></h1>
+
+    @if (Model.Done)
+    {
+        <p class="auth-card__sub">Your password has been updated. You can now sign in with the new one.</p>
+        <a class="abtn abtn--primary" href="/admin/login">Go to sign in</a>
+    }
+    else
+    {
+        <p class="auth-card__sub">Choose a new password (at least 12 characters, with upper and lower case letters, a digit and a symbol).</p>
+        <form method="post">
+            <div asp-validation-summary="ModelOnly" class="aerror"></div>
+            <input asp-for="Input.Email" type="hidden" />
+            <input asp-for="Input.Code" type="hidden" />
+            <div class="afield">
+                <label asp-for="Input.Password">New password</label>
+                <input asp-for="Input.Password" type="password" autocomplete="new-password" autofocus />
+                <span asp-validation-for="Input.Password" class="aerror"></span>
+            </div>
+            <div class="afield">
+                <label asp-for="Input.ConfirmPassword">New password (again)</label>
+                <input asp-for="Input.ConfirmPassword" type="password" autocomplete="new-password" />
+                <span asp-validation-for="Input.ConfirmPassword" class="aerror"></span>
+            </div>
+            <button type="submit" class="abtn abtn--primary">Update password</button>
+        </form>
+    }
+</div>

@@ -1,0 +1,61 @@
+@{
+    var path = Context.Request.Path.HasValue ? Context.Request.Path.Value! : "/admin";
+    bool Active(string prefix) => prefix == "/admin"
+        ? string.Equals(path, "/admin", StringComparison.OrdinalIgnoreCase)
+        : path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+    // Each item carries a single-path line icon (Feather-style) rendered inline as SVG.
+    var navItems = new (string Href, string Label, string Icon)[]
+    {
+        ("/admin", "Dashboard", "M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"),
+        ("/admin/products", "Products", "M12 3s6 5.7 6 10a6 6 0 11-12 0c0-4.3 6-10 6-10z"),
+        ("/admin/pages", "Pages", "M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6"),
+        ("/admin/content", "Page content", "M4 4h16v16H4zM4 9h16M9 9v11"),
+        ("/admin/media", "Media", "M3 5h18v14H3zM3 16l5-5 4 4 3-3 5 5M8.5 9.5a1 1 0 100-2 1 1 0 000 2z"),
+        ("/admin/translations", "Translations", "M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18"),
+        ("/admin/messages", "Messages", "M4 5h16v14H4zM4 6l8 6 8-6"),
+        ("/admin/settings", "Settings", "M4 21v-7M4 10V3M12 21v-9M12 6V3M20 21v-5M20 12V3M1 14h6M9 9h6M17 16h6"),
+        ("/admin/account", "Account", "M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 11a4 4 0 100-8 4 4 0 000 8"),
+    };
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@(ViewData["Title"] is string t ? $"{t} · Admin" : "Admin")</title>
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="stylesheet" href="/css/admin.css" asp-append-version="true" />
+</head>
+<body class="admin">
+    <aside class="admin-side">
+        <div class="admin-brand">Content Backend<span>Admin</span></div>
+        <nav class="admin-nav">
+            @foreach (var item in navItems)
+            {
+                <a href="@item.Href" class="@(Active(item.Href) ? "is-active" : null)">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="@item.Icon" /></svg>
+                    <span>@item.Label</span>
+                </a>
+            }
+        </nav>
+        <div class="admin-side__foot">
+            <form method="post" asp-page="/Admin/Logout">
+                <button type="submit" class="admin-logout">Sign out</button>
+            </form>
+        </div>
+    </aside>
+    @* Form pages ask for a narrow column (ViewData["Narrow"] = true): their forms are about
+       800px wide, and inside the full 1200px column they would sit against the left edge
+       with an empty strip on the right. The heading narrows with them, so the two stay aligned. *@
+    <main class="admin-main @(ViewData["Narrow"] is true ? "admin-main--narrow" : null)">
+        <header class="admin-top">
+            <h1>@(ViewData["Title"] ?? "Dashboard")</h1>
+            @await RenderSectionAsync("TopActions", required: false)
+        </header>
+        <div class="admin-content">
+            @RenderBody()
+        </div>
+    </main>
+    <script defer src="/js/admin.js" asp-append-version="true"></script>
+</body>
+</html>

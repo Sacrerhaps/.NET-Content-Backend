@@ -1,0 +1,230 @@
+@page "/p/{slug}"
+@model ContentPageModel
+@inject ContentLocalizer Loc
+@inject SectionContentService Slots
+@{
+    var ui = await Slots.PageAsync(ContentBackend.Web.Data.SectionSlots.SharedKey);
+    var p = Model.ContentPage;
+    var t = PageTemplates.Of(p.Template);
+    var title     = Loc.T(ContentTypes.Page, p.Id, "Title", p.Title);
+    var eyebrow   = Loc.T(ContentTypes.Page, p.Id, "Eyebrow", p.Eyebrow);
+    var lead      = Loc.T(ContentTypes.Page, p.Id, "Lead", p.Lead);
+    var body      = Loc.T(ContentTypes.Page, p.Id, "Body", p.Body);
+    var specs     = Loc.T(ContentTypes.Page, p.Id, "Specs", p.Specs);
+    var imageAlt  = Loc.T(ContentTypes.Page, p.Id, "ImageAlt", p.ImageAlt);
+    var bannerAlt = Loc.T(ContentTypes.Page, p.Id, "BannerAlt", p.BannerAlt);
+    ViewData["Title"] = title;
+    // The lead is the page's own summary; without it every /p/ page would share the site's
+    // generic description.
+    if (!string.IsNullOrWhiteSpace(lead)) { ViewData["Description"] = lead; }
+    // The share card follows the image the layout actually prints, and stays unset when
+    // there is none, because the layout then falls back to the site image while a wrong
+    // path would spread instead.
+    var og = PageTemplates.ShareImage(p.Template, p.Image, p.Banner);
+    if (!string.IsNullOrWhiteSpace(og)) { ViewData["OgImage"] = og; }
+}
+
+@if (t.Value == PageTemplates.Steps)
+{
+    var sections = TextBlocks.Sections(body);
+    var specRows = TextBlocks.Facts(specs).ToList();
+
+    <article class="steps">
+        <header class="steps__intro shell">
+            @if (!string.IsNullOrWhiteSpace(eyebrow))
+            {
+                <p class="eyebrow">@eyebrow</p>
+            }
+            <h1 class="steps__title">@title</h1>
+            @if (!string.IsNullOrWhiteSpace(lead))
+            {
+                <p class="steps__lead">@lead</p>
+            }
+        </header>
+
+        @if (!string.IsNullOrEmpty(p.Image))
+        {
+            <figure class="steps__cover"><img src="@p.Image" alt="@imageAlt" /></figure>
+        }
+
+        @* Everything before the first heading. Without this the whole body of a page with
+           no "## " line would belong to no step and vanish. *@
+        @if (sections.Intro.Count > 0)
+        {
+            <div class="shell post">
+                <div class="prose post__prose">
+                    @await Html.PartialAsync("_BodyBlocks", sections.Intro)
+                </div>
+            </div>
+        }
+
+        @if (specRows.Count > 0)
+        {
+            <div class="shell">
+                <dl class="facts facts--strip">
+                    @foreach (var spec in specRows)
+                    {
+                        <div class="facts__row">
+                            <dt>@spec.Label</dt>
+                            <dd>@spec.Value</dd>
+                        </div>
+                    }
+                </dl>
+            </div>
+        }
+
+        @if (sections.Sections.Count > 0)
+        {
+            await Html.RenderPartialAsync("_StepBand", sections.Sections);
+        }
+    </article>
+}
+else if (t.Value == PageTemplates.Split)
+{
+    // The wide band is the second image; a portrait cover stretched there would crop to a
+    // slice of itself, so the cover is only the fallback.
+    var band = string.IsNullOrWhiteSpace(p.Banner) ? p.Image : p.Banner;
+    var bandAlt = string.IsNullOrWhiteSpace(p.Banner) ? imageAlt : bannerAlt;
+    var specRows = TextBlocks.Facts(specs).ToList();
+
+    <article class="split-page">
+        @if (!string.IsNullOrWhiteSpace(band))
+        {
+            <div class="split-page__band" style="background-image:url('@band')" role="@(string.IsNullOrWhiteSpace(bandAlt) ? null : "img")" aria-label="@(string.IsNullOrWhiteSpace(bandAlt) ? null : bandAlt)"></div>
+        }
+        <div class="shell split">
+            <div class="split__content">
+                @if (!string.IsNullOrWhiteSpace(eyebrow))
+                {
+                    <p class="eyebrow">@eyebrow</p>
+                }
+                <h1 class="split__title">@title</h1>
+                @if (!string.IsNullOrWhiteSpace(lead))
+                {
+                    <p class="split__tag">@lead</p>
+                }
+                <div class="prose">
+                    @await Html.PartialAsync("_BodyBlocks", TextBlocks.Blocks(body))
+                </div>
+                @if (specRows.Count > 0)
+                {
+                    <dl class="facts">
+                        @foreach (var fact in specRows)
+                        {
+                            <div class="facts__row">
+                                <dt>@fact.Label</dt>
+                                <dd>@fact.Value</dd>
+                            </div>
+                        }
+                    </dl>
+                }
+            </div>
+            <figure class="split__media">
+                @* The cover is required on the server for this layout, so a row without one
+                   can only come from data written outside the panel; an empty src would draw a
+                   broken-image icon. *@
+                @if (!string.IsNullOrWhiteSpace(p.Image))
+                {
+                    <img src="@p.Image" alt="@imageAlt" decoding="async" />
+                }
+            </figure>
+        </div>
+    </article>
+}
+else if (t.Value == PageTemplates.Compare)
+{
+    // The hero is printed here because the comparison has no h1 of its own. Both images
+    // are content, not a cover, so the band stays plain.
+    @await Html.PartialAsync("_PageHero", new ContentBackend.Web.Models.PageHeader
+    {
+        Eyebrow = eyebrow,
+        Title = title,
+        Lead = lead,
+        Image = null,
+    })
+
+    <article class="section">
+        @* Both images are required on the server; a comparison with one image compares
+           nothing, so it is not printed at all without the pair. *@
+        @if (!string.IsNullOrWhiteSpace(p.Image) && !string.IsNullOrWhiteSpace(p.Banner))
+        {
+            <div class="shell compare">
+                <figure class="compare__item">
+                    <img src="@p.Image" alt="@imageAlt" loading="lazy" />
+                    <figcaption>@ui["compare.before"]</figcaption>
+                </figure>
+                <figure class="compare__item">
+                    <img src="@p.Banner" alt="@bannerAlt" loading="lazy" />
+                    <figcaption>@ui["compare.after"]</figcaption>
+                </figure>
+            </div>
+        }
+        <div class="shell post">
+            <div class="prose post__prose">
+                @await Html.PartialAsync("_BodyBlocks", TextBlocks.Blocks(body))
+            </div>
+        </div>
+    </article>
+}
+else if (t.Value == PageTemplates.WideCover)
+{
+    // The cover is printed below as a full-width band, so the hero stays plain: painting it
+    // behind the title as well would show the same image twice.
+    @await Html.PartialAsync("_PageHero", new ContentBackend.Web.Models.PageHeader
+    {
+        Eyebrow = eyebrow,
+        Title = title,
+        Lead = lead,
+        Image = null,
+    })
+
+    <article class="section">
+        @if (!string.IsNullOrEmpty(p.Image))
+        {
+            <figure class="page-banner"><img src="@p.Image" alt="@imageAlt" loading="lazy" decoding="async" /></figure>
+        }
+        <div class="shell post">
+            <div class="prose post__prose">
+                @await Html.PartialAsync("_BodyBlocks", TextBlocks.Blocks(body))
+            </div>
+        </div>
+    </article>
+}
+else if (t.Value == PageTemplates.Plain)
+{
+    @await Html.PartialAsync("_PageHero", new ContentBackend.Web.Models.PageHeader
+    {
+        Eyebrow = eyebrow,
+        Title = title,
+        Lead = lead,
+        Image = null,
+    })
+
+    <article class="section">
+        <div class="shell post">
+            <div class="prose post__prose">
+                @await Html.PartialAsync("_BodyBlocks", TextBlocks.Blocks(body))
+            </div>
+        </div>
+    </article>
+}
+else
+{
+    // standard, and the fallback for anything Of() did not recognise.
+    @await Html.PartialAsync("_PageHero", new ContentBackend.Web.Models.PageHeader
+    {
+        Eyebrow = eyebrow,
+        Title = title,
+        Lead = lead,
+        Image = p.Image,
+        ImageAlt = imageAlt,
+    })
+
+    <article class="section">
+        <div class="shell post">
+            <div class="prose post__prose">
+                @await Html.PartialAsync("_BodyBlocks", TextBlocks.Blocks(body))
+            </div>
+        </div>
+    </article>
+}

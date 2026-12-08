@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+
+    <!-- Test code follows different conventions than the shipping library, so a few
+         analyzer rules that are correct for the web app are noise here. Warnings stay
+         errors; only the test-idiomatic rules are muted. -->
+    <NoWarn>$(NoWarn);CA1707;CA2007;CA1515;CA1861;CA5394;CA1711</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.12" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\ContentBackend.Web\ContentBackend.Web.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,253 @@
+@page "/admin/pages/edit"
+@model ContentBackend.Web.Pages.Admin.PageEditModel
+@{
+    ViewData["Title"] = Model.IsNew ? "New page" : "Edit page";
+    ViewData["Narrow"] = true;
+    // What every field on this form is for belongs to the chosen layout, read from the same
+    // table the page renders with, so the form can never describe a layout the page does not
+    // have.
+    var t = ContentBackend.Web.Data.PageTemplates.Of(Model.Input.Template);
+}
+
+<style>
+    /* Every per-layout line on this form is printed once per layout and hidden, and the
+       selected one is switched on. .is-on is the server's answer, correct on load and
+       enough on its own where :has() is missing; the :has() pair is the live answer while
+       the editor changes the dropdown, it needs no script (the CSP gives style-src
+       'unsafe-inline' but not script-src) and it outranks .is-on on specificity.
+       The selector matches the attribute's VALUE, not its presence: Razor writes
+       data-x="" rather than dropping the attribute, so keying on presence matched every
+       option and showed every layout's line at once. */
+    .place-only { display: none; }
+    .place-only.is-on { display: block; }
+    form:has(select[name="Input.Placement"] option[data-place="menu"]:checked) .place-only { display: none; }
+    form:has(select[name="Input.Placement"] option[data-place="menu"]:checked) .place-only--menu { display: block; }
+    form:has(select[name="Input.Placement"] option[data-place="footer"]:checked) .place-only { display: none; }
+    form:has(select[name="Input.Placement"] option[data-place="footer"]:checked) .place-only--footer { display: block; }
+    form:has(select[name="Input.Placement"] option[data-place="hidden"]:checked) .place-only { display: none; }
+    form:has(select[name="Input.Placement"] option[data-place="hidden"]:checked) .place-only--hidden { display: block; }
+    .tpl-only { display: none; }
+    .tpl-only.is-on { display: block; }
+    form:has(select[name="Input.Template"] option[data-tpl="standard"]:checked) .tpl-only { display: none; }
+    form:has(select[name="Input.Template"] option[data-tpl="standard"]:checked) .tpl-only--standard { display: block; }
+    form:has(select[name="Input.Template"] option[data-tpl="wide"]:checked) .tpl-only { display: none; }
+    form:has(select[name="Input.Template"] option[data-tpl="wide"]:checked) .tpl-only--wide { display: block; }
+    form:has(select[name="Input.Template"] option[data-tpl="plain"]:checked) .tpl-only { display: none; }
+    form:has(select[name="Input.Template"] option[data-tpl="plain"]:checked) .tpl-only--plain { display: block; }
+    form:has(select[name="Input.Template"] option[data-tpl="steps"]:checked) .tpl-only { display: none; }
+    form:has(select[name="Input.Template"] option[data-tpl="steps"]:checked) .tpl-only--steps { display: block; }
+    form:has(select[name="Input.Template"] option[data-tpl="split"]:checked) .tpl-only { display: none; }
+    form:has(select[name="Input.Template"] option[data-tpl="split"]:checked) .tpl-only--split { display: block; }
+    form:has(select[name="Input.Template"] option[data-tpl="compare"]:checked) .tpl-only { display: none; }
+    form:has(select[name="Input.Template"] option[data-tpl="compare"]:checked) .tpl-only--compare { display: block; }
+</style>
+
+<form method="post">
+    <input type="hidden" asp-for="Input.Id" />
+    <div asp-validation-summary="ModelOnly" class="aerror"></div>
+
+    <div class="afield">
+        <label asp-for="Input.Title"></label>
+        <input asp-for="Input.Title" />
+        <span asp-validation-for="Input.Title" class="aerror"></span>
+    </div>
+
+    <div class="afield">
+        <label asp-for="Input.Slug"></label>
+        <input asp-for="Input.Slug" placeholder="Leave empty to build it from the title" />
+        <span asp-validation-for="Input.Slug" class="aerror"></span>
+        <span class="muted" style="font-size:0.8rem;">The page is served at /p/&lt;slug&gt;.</span>
+    </div>
+
+    <div class="afield">
+        <label asp-for="Input.Template"></label>
+        <select asp-for="Input.Template">
+            @foreach (var tpl in ContentBackend.Web.Data.PageTemplates.All)
+            {
+                @* data-tpl carries the selection into the DOM so every per-layout line below
+                   keys off one equality instead of a second hand-written list. *@
+                <option value="@tpl.Value" data-tpl="@tpl.Value">@tpl.Label</option>
+            }
+        </select>
+        <span class="muted" style="font-size:0.8rem;">Pick one of the ready-made layouts. It does not add a new design; it uses one of the vetted templates.</span>
+        @foreach (var tpl in ContentBackend.Web.Data.PageTemplates.All)
+        {
+            <p class="muted tpl-only tpl-only--@tpl.Value@(tpl.Value == t.Value ? " is-on" : null)" style="font-size:0.8rem;">@tpl.Help</p>
+        }
+    </div>
+
+    <div class="afield">
+        <label asp-for="Input.Eyebrow"></label>
+        <input asp-for="Input.Eyebrow" />
+        <span class="muted" style="font-size:0.8rem;">A short label above the title. Leave it empty and nothing is printed.</span>
+    </div>
+
+    <div class="afield">
+        <label asp-for="Input.Lead"></label>
+        <textarea asp-for="Input.Lead" rows="2"></textarea>
+        @foreach (var tpl in ContentBackend.Web.Data.PageTemplates.All)
+        {
+            var on = tpl.Value == t.Value ? " is-on" : null;
+            <p class="muted tpl-only tpl-only--@tpl.Value@(on)" style="font-size:0.8rem;">
+                @(tpl.Value == ContentBackend.Web.Data.PageTemplates.Split
+                    ? "In this layout the lead becomes a single italic line under the title."
+                    : "Printed under the title.")
+            </p>
+        }
+    </div>
+
+    <div class="afield">
+        <label asp-for="Input.Body"></label>
+        <textarea asp-for="Input.Body" rows="12"
+                  placeholder="Separate paragraphs with a blank line.&#10;&#10;## 01 | Throw and dry&#10;A section heading is written like this: two hashes, a space, then an optional label, a vertical bar and the title."></textarea>
+        <span class="muted" style="font-size:0.8rem;">Separate paragraphs with a blank line. A line written as <code>## Heading</code> becomes a section heading. With <code>## 01 | Throw and dry</code>, the part before the vertical bar becomes the small label above the title.</span>
+        @foreach (var tpl in ContentBackend.Web.Data.PageTemplates.All)
+        {
+            var on = tpl.Value == t.Value ? " is-on" : null;
+            if (tpl.Steps)
+            {
+                <p class="muted tpl-only tpl-only--@tpl.Value@(on)" style="font-size:0.8rem;">In the steps layout every <code>## </code> heading starts a new step: the paragraphs between it and the next heading are the step text, the first image in that range is the step image, and any other images go under the text. Text before the first heading is printed above the steps as one column.</p>
+            }
+            else
+            {
+                <p class="muted tpl-only tpl-only--@tpl.Value@(on)" style="font-size:0.8rem;">Section headings are printed as subheadings inside the text.</p>
+            }
+        }
+    </div>
+
+    @await Html.PartialAsync("_BodyImages", new ContentBackend.Web.Models.BodyImageField
+    {
+        TargetId = "Input_Body",
+        Library = Model.MediaLibrary,
+    })
+
+    @await Html.PartialAsync("_ImagePicker", new ContentBackend.Web.Models.ImagePickerField
+    {
+        Name = "Input.Image",
+        Label = "Cover image",
+        Value = Model.Input.Image,
+        Library = Model.MediaLibrary,
+    })
+    <div>
+        <span asp-validation-for="Input.Image" class="aerror"></span>
+        @foreach (var tpl in ContentBackend.Web.Data.PageTemplates.All)
+        {
+            var on = tpl.Value == t.Value ? " is-on" : null;
+            if (tpl.Cover == ContentBackend.Web.Data.PageCover.None)
+            {
+                <p class="aalert tpl-only tpl-only--@tpl.Value@(on)">This layout does not show the cover image. An image placed here appears nowhere on the page; pick a layout with a cover above.</p>
+            }
+            else
+            {
+                <p class="muted tpl-only tpl-only--@tpl.Value@(on)" style="font-size:0.8rem;">@tpl.CoverHint</p>
+            }
+        }
+        <div class="afield">
+            <label asp-for="Input.ImageAlt"></label>
+            <input asp-for="Input.ImageAlt" />
+            <span class="muted" style="font-size:0.8rem;">Whoever changes the cover image should update this line too: a screen reader reads it. If empty, the image counts as decorative and is not read.</span>
+        </div>
+    </div>
+
+    @await Html.PartialAsync("_ImagePicker", new ContentBackend.Web.Models.ImagePickerField
+    {
+        Name = "Input.Banner",
+        Label = "Second image",
+        Value = Model.Input.Banner,
+        Library = Model.MediaLibrary,
+    })
+    <div>
+        <span asp-validation-for="Input.Banner" class="aerror"></span>
+        @foreach (var tpl in ContentBackend.Web.Data.PageTemplates.All)
+        {
+            var on = tpl.Value == t.Value ? " is-on" : null;
+            if (tpl.Banner == ContentBackend.Web.Data.PageBanner.None)
+            {
+                <p class="aalert tpl-only tpl-only--@tpl.Value@(on)">This layout does not use the second image. An image placed here appears nowhere on the page.</p>
+            }
+            else
+            {
+                <p class="muted tpl-only tpl-only--@tpl.Value@(on)" style="font-size:0.8rem;">@tpl.BannerHint</p>
+            }
+        }
+        <div class="afield">
+            <label asp-for="Input.BannerAlt"></label>
+            <input asp-for="Input.BannerAlt" />
+            <span class="muted" style="font-size:0.8rem;">Whoever changes the second image should update this line too: a screen reader reads it.</span>
+        </div>
+    </div>
+
+    <div class="afield">
+        <label asp-for="Input.Specs"></label>
+        <textarea asp-for="Input.Specs" rows="4" placeholder="Firings: 2&#10;Temperature: 1,240 C"></textarea>
+        @* Fact lines are read as "Label: Value"; a line without a colon is printed without a
+           label. This preview is the same component as on the product form, so admin.js
+           works unchanged. With JavaScript off the block stays hidden and the form works.
+           It shows only for layouts that print a facts strip. Otherwise admin.js would open
+           the block and say "This is how it prints" with a line right below saying the
+           layout does not show the strip: two sentences contradicting each other. *@
+        <div class="tpl-only@(t.Specs ? " is-on" : null) @string.Join(" ", ContentBackend.Web.Data.PageTemplates.All.Where(x => x.Specs).Select(x => "tpl-only--" + x.Value))">
+            <div data-facts-preview data-target="Input_Specs" hidden>
+                <span class="muted" style="font-size:0.8rem;">This is how it prints on the page:</span>
+                <div data-facts-rows style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.4rem;"></div>
+            </div>
+        </div>
+        @foreach (var tpl in ContentBackend.Web.Data.PageTemplates.All)
+        {
+            var on = tpl.Value == t.Value ? " is-on" : null;
+            if (tpl.Specs)
+            {
+                <p class="muted tpl-only tpl-only--@tpl.Value@(on)" style="font-size:0.8rem;">@tpl.SpecsHint</p>
+            }
+            else
+            {
+                <p class="aalert tpl-only tpl-only--@tpl.Value@(on)">This layout does not show the facts strip. Lines written here do not appear on the page.</p>
+            }
+        }
+    </div>
+
+    @* "Publish" alone would mean little: the page sits at /p/{slug} but nothing on the site
+       links to it. Publishing asks two questions together: is it live, and WHERE does it
+       appear. *@
+    <div class="afield">
+        <label asp-for="Input.Placement"></label>
+        <select asp-for="Input.Placement">
+            @foreach (var (value, label, _) in ContentBackend.Web.Data.PagePlacements.Options)
+            {
+                <option value="@value" data-place="@value">@label</option>
+            }
+        </select>
+        @foreach (var (value, _, help) in ContentBackend.Web.Data.PagePlacements.Options)
+        {
+            <p class="muted place-only place-only--@value@(value == ContentBackend.Web.Data.PagePlacements.Normalize(Model.Input.Placement) ? " is-on" : null)" style="font-size:0.8rem;">@help</p>
+        }
+    </div>
+
+    <div class="afield" style="max-width:200px;">
+        <label asp-for="Input.NavOrder"></label>
+        <input asp-for="Input.NavOrder" type="number" min="0" max="999" />
+        <span asp-validation-for="Input.NavOrder" class="aerror"></span>
+        <span class="muted" style="font-size:0.8rem;">A smaller number comes first. Ties are sorted by title.</span>
+    </div>
+
+    <label class="checkbox">
+        <input asp-for="Input.IsPublished" type="checkbox" /> Published
+    </label>
+    <p class="muted" style="font-size:0.8rem;margin:.3rem 0 0;">
+        While unpublished the page is not visible to anyone, even with the address.
+    </p>
+    <div style="display:flex;gap:0.6rem;margin-top:1.6rem;align-items:center;">
+        <button type="submit" class="abtn abtn--primary">Save</button>
+        <a class="abtn" href="/admin/pages">Cancel</a>
+        @if (!Model.IsNew && Model.SavedIsPublished && !string.IsNullOrWhiteSpace(Model.SavedSlug))
+        {
+            @* The saved address, not the one in the form: on a form returned with a
+               validation error, the slug being typed does not match any page yet. *@
+            <a class="abtn" href="/p/@Model.SavedSlug" target="_blank" rel="noopener">View page</a>
+        }
+        else
+        {
+            <span class="muted" style="font-size:0.8rem;">Draft pages are not visible on the site. Publish the page to preview it.</span>
+        }
+    </div>
+</form>

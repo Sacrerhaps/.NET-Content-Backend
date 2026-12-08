@@ -1,0 +1,28 @@
+# Build output
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+
+# Runtime
+logs/
+*.log
+*.db
+*.db-shm
+*.db-wal
+src/ContentBackend.Web/media/
+
+# Local configuration and keys
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+*.pem
+*.key
+
+# OS and editors
+.DS_Store
+.vs/
+.vscode/
+.idea/

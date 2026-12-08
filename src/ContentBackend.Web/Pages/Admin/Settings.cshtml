@@ -1,0 +1,91 @@
+@page
+@model ContentBackend.Web.Pages.Admin.SettingsModel
+@{
+    ViewData["Title"] = "Settings";
+    ViewData["Narrow"] = true;
+}
+
+<form method="post">
+    @if (Model.Saved)
+    {
+        <p class="alert alert--ok" style="background:rgba(124,138,88,.16);border:1px solid rgba(124,138,88,.4);color:#4e5232;border-radius:10px;padding:.7rem 1rem;">Settings saved.</p>
+    }
+    <div asp-validation-summary="ModelOnly" class="aerror"></div>
+
+    <section style="margin-bottom:2.6rem;">
+        <h2 style="font-size:1.1rem;margin-bottom:.25rem;">Brand</h2>
+        <p class="muted" style="margin-top:0;">The site title, the logos and the main brand line visitors see.</p>
+
+        <div class="afield">
+            <label asp-for="Input.BrandName"></label>
+            <input asp-for="Input.BrandName" />
+            <span asp-validation-for="Input.BrandName" class="aerror"></span>
+        </div>
+        <div class="afield">
+            <label asp-for="Input.BrandTagline"></label>
+            <input asp-for="Input.BrandTagline" />
+        </div>
+        @await Html.PartialAsync("_ImagePicker", new ContentBackend.Web.Models.ImagePickerField
+        {
+            Name = "Input.BrandLogoLight",
+            Label = "Logo for dark backgrounds",
+            Value = Model.Input.BrandLogoLight,
+            Hint = "Used on dark backgrounds such as the header, the hero and the footer. Recommended: a PNG with a transparent background, about 1200 x 320 px (landscape).",
+            Library = Model.Library,
+        })
+        @await Html.PartialAsync("_ImagePicker", new ContentBackend.Web.Models.ImagePickerField
+        {
+            Name = "Input.BrandLogoDark",
+            Label = "Logo for light backgrounds",
+            Value = Model.Input.BrandLogoDark,
+            Hint = "Used on light backgrounds. Recommended: a PNG or JPG, about 1300 x 430 px (landscape).",
+            Library = Model.Library,
+        })
+    </section>
+
+    <section style="margin-bottom:2.6rem;">
+        <h2 style="font-size:1.1rem;margin-bottom:.25rem;">Contact and social media</h2>
+        <p class="muted" style="margin-top:0;">Shown in the footer, on the home page and on the contact page.</p>
+
+        <div class="afield">
+            <label asp-for="Input.Email"></label>
+            <input asp-for="Input.Email" type="email" />
+            <span asp-validation-for="Input.Email" class="aerror"></span>
+        </div>
+        <div class="afield"><label asp-for="Input.Phone"></label><input asp-for="Input.Phone" /></div>
+        <div class="afield"><label asp-for="Input.WhatsApp"></label><input asp-for="Input.WhatsApp" placeholder="15550100000" /></div>
+        <div class="afield">
+            <label asp-for="Input.Instagram"></label><input asp-for="Input.Instagram" type="url" placeholder="https://..." />
+            <span asp-validation-for="Input.Instagram" class="aerror"></span>
+        </div>
+        <div class="afield">
+            <label asp-for="Input.Twitter"></label><input asp-for="Input.Twitter" type="url" placeholder="https://..." />
+            <span asp-validation-for="Input.Twitter" class="aerror"></span>
+        </div>
+        <div class="afield">
+            <label asp-for="Input.LinkedIn"></label><input asp-for="Input.LinkedIn" type="url" placeholder="https://..." />
+            <span asp-validation-for="Input.LinkedIn" class="aerror"></span>
+        </div>
+        <div class="afield">
+            <label asp-for="Input.Facebook"></label><input asp-for="Input.Facebook" type="url" placeholder="https://..." />
+            <span asp-validation-for="Input.Facebook" class="aerror"></span>
+        </div>
+        <div class="afield"><label asp-for="Input.Address"></label><input asp-for="Input.Address" /></div>
+    </section>
+
+    <section style="margin-bottom:2.6rem;">
+        <h2 style="font-size:1.1rem;margin-bottom:.25rem;">Messages</h2>
+        <p class="muted" style="margin-top:0;">How long messages from the public forms are kept.</p>
+        <div class="afield">
+            <label asp-for="Input.MessageRetentionDays"></label>
+            <input asp-for="Input.MessageRetentionDays" type="number" min="30" max="3650" />
+            <span asp-validation-for="Input.MessageRetentionDays" class="aerror"></span>
+            <span class="muted" style="font-size:.8rem;">Contact and quote messages older than this are deleted automatically.</span>
+        </div>
+    </section>
+
+    <label class="checkbox" style="margin:1rem 0;">
+        <input asp-for="Input.Maintenance" type="checkbox" /> Maintenance mode (the site is closed to visitors; administrators still see it)
+    </label>
+    <button type="submit" class="abtn abtn--primary" style="margin-top:.6rem;">Save all settings</button>
+</form>

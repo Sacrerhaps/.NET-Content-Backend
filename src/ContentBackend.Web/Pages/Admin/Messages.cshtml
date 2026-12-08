@@ -1,0 +1,186 @@
+@page
+@model ContentBackend.Web.Pages.Admin.MessagesModel
+@{
+    ViewData["Title"] = "Messages";
+}
+
+<style>
+    /* The list used to cut a message at 90 characters with no way to read the rest, so the
+       full text now lives in a <details> in the same row: no extra page, no round trip, and
+       it opens without script (the CSP gives style-src 'unsafe-inline' but not script-src).
+       The measure is capped in a div rather than on the cell, because max-width on a td is
+       ignored by the auto table layout and a 700 character message would stretch the row
+       until the buttons fell off the panel. */
+    .message {
+        max-width: 46ch;
+    }
+
+    /* pre-wrap keeps the paragraph breaks the visitor typed; anywhere breaks a pasted URL
+       or a single long unspaced word instead of widening the table. */
+    .message__text {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .message__sum {
+        cursor: pointer;
+        list-style: none;
+        display: block;
+    }
+
+    .message__sum::-webkit-details-marker {
+        display: none;
+    }
+
+    /* Closed: the preview. Open: only the full text, so the first 100 words are not
+       printed twice. */
+    details[open] > .message__sum > .message__text {
+        display: none;
+    }
+
+    .message__more {
+        display: inline-block;
+        margin-top: 0.45rem;
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: var(--sage);
+        border-bottom: 1px solid rgba(124, 138, 88, 0.45);
+    }
+
+    .message__sum:hover .message__more {
+        color: var(--ink);
+    }
+
+    .message__more--open {
+        display: none;
+    }
+
+    details[open] > .message__sum > .message__more--closed {
+        display: none;
+    }
+
+    details[open] > .message__sum > .message__more--open {
+        display: inline-block;
+    }
+
+    .message__full {
+        margin-top: 0.55rem;
+        padding: 0.75rem 0.9rem;
+        background: var(--admin-panel);
+        border: 1px solid var(--line);
+        border-left: 3px solid var(--gold);
+        border-radius: var(--radius);
+        line-height: 1.6;
+    }
+
+    .message-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        justify-content: flex-end;
+    }
+</style>
+
+@if (Model.Items.Count == 0)
+{
+    <div class="admin-table-wrap">
+        <p class="admin-empty">No messages yet.</p>
+    </div>
+}
+else
+{
+    <div class="admin-table-wrap">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th></th>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Sender</th>
+                    <th>Message</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    var preview = ContentBackend.Web.Pages.Admin.MessagesModel.BuildPreview(item.Message);
+                    <tr class="@(item.IsRead ? null : "is-unread")">
+                        <td>@if (!item.IsRead) { <span class="dot" title="Unread"></span> }</td>
+                        <td class="muted">@item.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)</td>
+                        <td>
+                            @if (item.Kind == "quote")
+                            {
+                                <span class="tag tag--dealer">Quote</span>
+                            }
+                            else
+                            {
+                                <span class="tag">Contact</span>
+                            }
+                        </td>
+                        <td>
+                            <strong>@(item.Name ?? "-")</strong>
+                            @if (!string.IsNullOrEmpty(item.Company))
+                            {
+                                <div class="muted">@item.Company</div>
+                            }
+                            @if (!string.IsNullOrEmpty(item.Email))
+                            {
+                                <div class="muted"><a href="mailto:@item.Email">@item.Email</a></div>
+                            }
+                            @if (!string.IsNullOrEmpty(item.Phone))
+                            {
+                                <div class="muted">@item.Phone</div>
+                            }
+                            @if (!string.IsNullOrEmpty(item.Location))
+                            {
+                                <div class="muted">@item.Location</div>
+                            }
+                        </td>
+                        <td>
+                            @* The message is visitor input: it is printed through Razor, which
+                               HTML-encodes it. Never Html.Raw here. *@
+                            <div class="message">
+                                @if (preview.Text.Length == 0)
+                                {
+                                    <span class="muted">-</span>
+                                }
+                                else if (preview.IsTruncated)
+                                {
+                                    <details>
+                                        <summary class="message__sum">
+                                            <span class="message__text">@(preview.Text)…</span>
+                                            <span class="message__more message__more--closed">Read all</span>
+                                            <span class="message__more message__more--open">Close</span>
+                                        </summary>
+                                        <div class="message__full message__text">@(item.Message?.Trim())</div>
+                                    </details>
+                                }
+                                else
+                                {
+                                    <div class="message__text">@preview.Text</div>
+                                }
+                            </div>
+                        </td>
+                        <td>
+                            <div class="message-actions">
+                                @if (!string.IsNullOrEmpty(item.Email))
+                                {
+                                    <a class="abtn" href="@ContentBackend.Web.Pages.Admin.MessagesModel.ReplyMailto(item)">Reply</a>
+                                }
+                                <form method="post" asp-page-handler="ToggleRead">
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <button type="submit" class="abtn">@(item.IsRead ? "Mark unread" : "Mark read")</button>
+                                </form>
+                                <form method="post" asp-page-handler="Delete" data-confirm="@ContentBackend.Web.Pages.Admin.MessagesModel.DeleteConfirm(item)">
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <button type="submit" class="abtn abtn--danger">Delete</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

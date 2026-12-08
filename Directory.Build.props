@@ -1,0 +1,20 @@
+<Project>
+
+  <!-- Shared build settings for every project in the solution. Warnings are errors, so the
+       build stays at zero warnings. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- NuGet vulnerability advisories stay warnings, and so does advisory data that could not
+         be fetched (NU1900, NU1905). An advisory published after the last local build, or a
+         hiccup on the advisory feed, would otherwise fail a build that has not changed.
+         They still show up in the build output; every other warning is an error. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904;NU1905</WarningsNotAsErrors>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+  </PropertyGroup>
+
+</Project>

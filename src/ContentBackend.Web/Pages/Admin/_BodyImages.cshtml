@@ -1,0 +1,36 @@
+@model ContentBackend.Web.Models.BodyImageField
+@* One insert-into-body image tool, bound to one textarea by its DOM id. admin.js wires
+   every [data-body-images] on the page separately, so a form may hold as many as it has
+   body fields. *@
+<div class="afield" data-body-images data-target="@Model.TargetId">
+    <label>@Model.Label</label>
+    <div class="img-picker__actions">
+        <label class="abtn" style="cursor:pointer;">
+            Upload from computer
+            <input type="file" accept="image/*" data-bodyimg-upload hidden />
+        </label>
+        <button type="button" class="abtn" data-bodyimg-library-toggle>Pick from library</button>
+        <span class="muted" data-bodyimg-status style="font-size:0.8rem;"></span>
+    </div>
+    <div class="img-picker__library" data-bodyimg-lib hidden>
+        @if (Model.Library.Count == 0)
+        {
+            <p class="muted" style="font-size:0.85rem;margin:0.6rem 0 0;">The library is empty. Upload an image first.</p>
+        }
+        else
+        {
+            <div class="media-grid" style="margin-top:0.8rem;">
+                @foreach (var m in Model.Library)
+                {
+                    <button type="button" class="img-lib-item" data-bodyimg-pick="@m.Url" title="@m.OriginalName">
+                        <img src="@m.Url" alt="@m.OriginalName" loading="lazy" />
+                    </button>
+                }
+            </div>
+        }
+    </div>
+    @if (!string.IsNullOrWhiteSpace(Model.Hint))
+    {
+        <span class="muted" style="font-size:0.8rem;">@Model.Hint</span>
+    }
+</div>

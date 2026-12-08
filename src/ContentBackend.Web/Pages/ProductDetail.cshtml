@@ -1,0 +1,53 @@
+@page "/products/{slug}"
+@model ProductDetailModel
+@inject ContentLocalizer Loc
+@{
+    var p = Model.Product;
+    var name = Loc.T(ContentTypes.Product, p.Id, "Name", p.Name);
+    var tagline = Loc.T(ContentTypes.Product, p.Id, "Tagline", p.Tagline);
+    var category = Loc.T(ContentTypes.Product, p.Id, "Category", p.Category);
+    var description = Loc.T(ContentTypes.Product, p.Id, "Description", p.Description);
+    var facts = TextBlocks.Facts(Loc.T(ContentTypes.Product, p.Id, "Facts", p.Facts)).ToList();
+    var detailImage = string.IsNullOrWhiteSpace(p.DetailImage) ? p.Image : p.DetailImage;
+    ViewData["Title"] = name;
+    if (!string.IsNullOrWhiteSpace(tagline)) { ViewData["Description"] = tagline; }
+    if (!string.IsNullOrWhiteSpace(p.Image)) { ViewData["OgImage"] = p.Image; }
+}
+
+@await Html.PartialAsync("_PageHero", new ContentBackend.Web.Models.PageHeader
+{
+    Eyebrow = category,
+    Title = name,
+    Lead = tagline,
+    Image = p.Banner,
+})
+
+<article class="section">
+    <div class="shell product">
+        <div class="product__text">
+            <div class="prose">
+                @foreach (var paragraph in TextBlocks.Paragraphs(description))
+                {
+                    <p>@TextBlocks.Inline(paragraph)</p>
+                }
+            </div>
+            @if (facts.Count > 0)
+            {
+                <dl class="facts">
+                    @foreach (var fact in facts)
+                    {
+                        <div class="facts__row">
+                            <dt>@fact.Label</dt>
+                            <dd>@fact.Value</dd>
+                        </div>
+                    }
+                </dl>
+            }
+            <a class="btn" href='@Html.Local("/contact")?product=@p.Slug'>@Model.AskLabel</a>
+        </div>
+        @if (!string.IsNullOrWhiteSpace(detailImage))
+        {
+            <figure class="product__media"><img src="@detailImage" alt="@name" decoding="async" /></figure>
+        }
+    </div>
+</article>

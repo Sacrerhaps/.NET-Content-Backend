@@ -1,0 +1,63 @@
+@page
+@model ContentBackend.Web.Pages.Admin.IndexModel
+@{
+    ViewData["Title"] = "Dashboard";
+    ViewData["Narrow"] = true;
+
+    static string KindLabel(string kind) => kind == "quote" ? "Quote" : "Contact";
+    static string Snippet(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? "-" : (text.Length > 96 ? text[..96].TrimEnd() + "…" : text);
+}
+
+@* One centred column: the counts, the latest messages, then what an editor most often
+   comes to do. *@
+<div class="admin-cards dash-counts">
+    <a class="admin-card" href="/admin/messages">
+        <div class="admin-card__value">@Model.TotalMessages</div>
+        <div class="admin-card__label">Messages</div>
+        <div class="dash-counts__sub">@(Model.UnreadMessages > 0 ? $"{Model.UnreadMessages} unread" : "All read")</div>
+    </a>
+    <a class="admin-card" href="/admin/products">
+        <div class="admin-card__value">@Model.ProductCount</div>
+        <div class="admin-card__label">Products</div>
+    </a>
+    <a class="admin-card" href="/admin/pages">
+        <div class="admin-card__value">@Model.PageCount</div>
+        <div class="admin-card__label">Pages</div>
+    </a>
+</div>
+
+<section class="dash-panel">
+    <div class="dash-panel__head">
+        <h2>Latest messages</h2>
+        <a href="/admin/messages">All &rarr;</a>
+    </div>
+    @if (Model.RecentMessages.Count > 0)
+    {
+        <ul class="dash-msgs">
+            @foreach (var msg in Model.RecentMessages)
+            {
+                <li class="dash-msg @(msg.IsRead ? "" : "is-unread")">
+                    <span class="tag @(msg.Kind == "quote" ? "tag--dealer" : "")">@KindLabel(msg.Kind)</span>
+                    <div class="dash-msg__body">
+                        <p class="dash-msg__name">
+                            @(string.IsNullOrWhiteSpace(msg.Name) ? "Anonymous" : msg.Name)
+                            <span class="dash-msg__time">@msg.CreatedAt.ToLocalTime().ToString("dd.MM HH:mm")</span>
+                        </p>
+                        <p class="dash-msg__text">@Snippet(msg.Message)</p>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+    else
+    {
+        <p class="admin-empty">No messages yet.</p>
+    }
+</section>
+
+<div class="dash-quick">
+    <a class="abtn abtn--primary" href="/admin/products/edit">New product</a>
+    <a class="abtn" href="/admin/pages/edit">New page</a>
+    <a class="abtn" href="/admin/content">Page content</a>
+</div>

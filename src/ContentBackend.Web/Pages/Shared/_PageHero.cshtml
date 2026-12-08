@@ -1,0 +1,22 @@
+@model ContentBackend.Web.Models.PageHeader
+@{
+    var hasImage = !string.IsNullOrEmpty(Model.Image);
+    var style = hasImage ? $"background-image:url('{Model.Image}')" : null;
+    // A described photograph is content and says so; an undescribed one stays decorative
+    // rather than announcing an empty label.
+    var described = hasImage && !string.IsNullOrWhiteSpace(Model.ImageAlt);
+}
+<section class="page-hero @(hasImage ? "page-hero--image" : "page-hero--plain")" style="@style"
+         role="@(described ? "img" : null)" aria-label="@(described ? Model.ImageAlt : null)">
+    <div class="shell page-hero__inner">
+        @if (!string.IsNullOrEmpty(Model.Eyebrow))
+        {
+            <p class="page-hero__eyebrow">@Model.Eyebrow</p>
+        }
+        <h1 class="page-hero__title">@Model.Title</h1>
+        @if (!string.IsNullOrEmpty(Model.Lead))
+        {
+            <p class="page-hero__lead">@Model.Lead</p>
+        }
+    </div>
+</section>

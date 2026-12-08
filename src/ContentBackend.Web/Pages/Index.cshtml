@@ -1,0 +1,50 @@
+@page
+@model IndexModel
+@inject SectionContentService Slots
+@inject ContentLocalizer Loc
+@{
+    var s = await Slots.PageAsync("home");
+    ViewData["Description"] = s["seo.description"];
+    ViewData["OgImage"] = s["hero.image"];
+    var productsShown = !Model.ProductsHidden;
+}
+
+<section class="hero" style="background-image:url('@s["hero.image"]')">
+    <div class="shell hero__inner">
+        <p class="hero__eyebrow">@s["hero.eyebrow"]</p>
+        <h1 class="hero__title">@s["hero.title"]</h1>
+        <p class="hero__lead">@s["hero.lead"]</p>
+        @if (productsShown)
+        {
+            <a class="btn" href='@Html.Local("/products")'>@s["hero.cta"]</a>
+        }
+    </div>
+</section>
+
+@if (productsShown && s["featured.show"] != "0" && Model.Featured.Count > 0)
+{
+    <section class="section">
+        <div class="shell">
+            <h2 class="section__title">@s["featured.title"]</h2>
+            <div class="cards">
+                @foreach (var product in Model.Featured)
+                {
+                    <a class="card" href='@Html.Local("/products/" + product.Slug)'>
+                        @if (!string.IsNullOrWhiteSpace(product.Image))
+                        {
+                            <img class="card__image" src="@product.Image" alt="" loading="lazy" />
+                        }
+                        <span class="card__title">@Loc.T(ContentTypes.Product, product.Id, "Name", product.Name)</span>
+                        <span class="card__text">@Loc.T(ContentTypes.Product, product.Id, "Tagline", product.Tagline)</span>
+                    </a>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<section class="section">
+    <div class="shell prose">
+        <p>@s["intro.body"]</p>
+    </div>
+</section>

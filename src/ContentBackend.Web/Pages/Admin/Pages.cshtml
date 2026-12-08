@@ -1,0 +1,203 @@
+@page
+@model ContentBackend.Web.Pages.Admin.PagesModel
+@{
+    ViewData["Title"] = "Pages";
+    // The editor has to be able to see, and reach, exactly what "Publish" produced, so the
+    // list prints the real address it will be served at, host included. Built in the model,
+    // because Context is not in scope in an @page view.
+    var baseUrl = Model.BaseUrl;
+}
+
+<style>
+    /* The address line and the "where does it appear" hint. Both belong to this list only,
+       so they stay here instead of in admin.css. */
+    .pg-note {
+        max-width: 760px;
+        margin-bottom: 1.2rem;
+        padding: 0.7rem 0.9rem;
+        border: 1px solid var(--line);
+        border-left: 3px solid var(--sage);
+        border-radius: 10px;
+        background: #fbfaf3;
+        font-size: 0.85rem;
+        line-height: 1.55;
+        color: var(--muted);
+    }
+
+    .pg-url {
+        display: inline-block;
+        margin-top: 0.3rem;
+        font-size: 0.8rem;
+        word-break: break-all;
+    }
+
+    .pg-where {
+        margin-top: 0.15rem;
+        font-size: 0.78rem;
+        line-height: 1.45;
+    }
+</style>
+
+@section TopActions {
+    <a class="abtn abtn--primary" href="/admin/pages/edit">New page</a>
+}
+
+@* The site's own pages (home, about...) are edited in Page content, but an editor looks for
+   them here, under "Pages". Listed so they can be found, each linking to its own section of
+   that screen. *@
+<h2 style="font-size:1.05rem;margin:0 0 .6rem;">Site pages</h2>
+<p class="pg-note">
+    These are the skeleton of the site and cannot be deleted. You can <strong>hide</strong> a page
+    you do not want shown yet: visitors then get "page not found" at that address, and it
+    disappears from the menu, the footer and the sitemap. While you are signed in you can still
+    open it by address and keep preparing it. Hiding the Products page hides the product pages too.
+</p>
+<div class="admin-table-wrap" style="margin-bottom:2.2rem;">
+    <table class="admin-table">
+        <thead>
+            <tr>
+                <th>Page</th>
+                <th>Status</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @* The shared texts (menu, buttons) are slots but not a page of their own. *@
+            @foreach (var sec in ContentBackend.Web.Data.SectionSlots.Pages.Where(p => p.Key != ContentBackend.Web.Data.SectionSlots.SharedKey))
+            {
+                var url = baseUrl + sec.Url;
+                var canHide = ContentBackend.Web.Infrastructure.SitePageVisibility.CanHide(sec.Key);
+                var hidden = canHide && Model.HiddenSitePages.Contains(sec.Key);
+                <tr>
+                    <td>
+                        <strong>@sec.Title</strong>
+                        <div><a class="pg-url" href="@url" target="_blank" rel="noopener">@url</a></div>
+                        @if (!canHide)
+                        {
+                            <div class="muted pg-where">@(sec.Key == "home"
+                                ? "The front door of the site; it cannot be hidden."
+                                : "This page cannot be hidden.")</div>
+                        }
+                        else if (hidden)
+                        {
+                            <div class="muted pg-where">Closed to visitors and linked from nowhere. You can still open it.</div>
+                        }
+                    </td>
+                    <td>
+                        @if (hidden)
+                        {
+                            <span class="tag tag--dealer">Hidden</span>
+                        }
+                        else
+                        {
+                            <span class="tag">Published</span>
+                        }
+                    </td>
+                    <td>
+                        <div style="display:flex;gap:0.4rem;justify-content:flex-end;">
+                            <a class="abtn" href="/admin/content?key=@sec.Key">Edit text and images</a>
+                            @if (canHide)
+                            {
+                                <form method="post" asp-page-handler="ToggleSitePage" data-confirm="@(hidden ? $"Publish the {sec.Title} page again?" : $"Hide the {sec.Title} page from visitors?")">
+                                    <input type="hidden" name="key" value="@sec.Key" />
+                                    <button type="submit" class="abtn">@(hidden ? "Publish" : "Hide")</button>
+                                </form>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+<h2 style="font-size:1.05rem;margin:0 0 .6rem;">Pages you created</h2>
+<p class="pg-note">
+    When you publish a page you also choose <strong>where it appears on the site</strong>:
+    in the top menu, in the footer's Pages column, or nowhere. With the last option the page
+    is still live and anyone with the address can open it, but nothing links to it.
+    Every published page is added to sitemap.xml.
+    The address of a draft page does not open; visitors get a 404.
+    @if (Model.BeyondFooterLimit > 0)
+    {
+        <text>
+            The footer lists at most @ContentBackend.Web.Pages.Admin.PagesModel.FooterLinkLimit pages;
+            @Model.BeyondFooterLimit page(s) fall outside that list.
+        </text>
+    }
+</p>
+
+@if (Model.Pages.Count == 0)
+{
+    <div class="admin-table-wrap"><p class="admin-empty">You have not created any pages yet. <a href="/admin/pages/edit">Create the first one</a>.</p></div>
+}
+else
+{
+    <div class="admin-table-wrap">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Status</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Pages)
+                {
+                    var url = baseUrl + "/p/" + item.Slug;
+                    <tr>
+                        <td>
+                            <strong>@item.Title</strong>
+                            @if (item.IsPublished)
+                            {
+                                @* A new tab, so the editor can check what they published without
+                                   losing this list. Only published pages link: a draft's address
+                                   returns 404 (the public page filters on IsPublished). *@
+                                <div>
+                                    <a class="pg-url" href="@url" target="_blank" rel="noopener">@url</a>
+                                </div>
+                                <div class="muted pg-where">
+                                    @(ContentBackend.Web.Data.PagePlacements.Normalize(item.Placement) switch
+                                    {
+                                        ContentBackend.Web.Data.PagePlacements.Menu => "Shown in the top menu.",
+                                        ContentBackend.Web.Data.PagePlacements.Hidden => "Linked from nowhere; only someone with the address can open it.",
+                                        _ => "Shown in the footer's Pages column.",
+                                    })
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="muted pg-url">@url</div>
+                                <div class="muted pg-where">Because it is a draft this address does not open and the page appears nowhere.</div>
+                            }
+                        </td>
+                        <td>
+                            @if (item.IsPublished)
+                            {
+                                <span class="tag">Published</span>
+                            }
+                            else
+                            {
+                                <span class="tag tag--dealer">Draft</span>
+                            }
+                        </td>
+                        <td>
+                            <div style="display:flex;gap:0.4rem;justify-content:flex-end;">
+                                <a class="abtn" href="/admin/pages/edit?id=@item.Id">Edit</a>
+                                <form method="post" asp-page-handler="TogglePublish">
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <button type="submit" class="abtn">@(item.IsPublished ? "Unpublish" : "Publish")</button>
+                                </form>
+                                <form method="post" asp-page-handler="Delete" data-confirm="Delete this page?">
+                                    <input type="hidden" name="id" value="@item.Id" />
+                                    <button type="submit" class="abtn abtn--danger">Delete</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

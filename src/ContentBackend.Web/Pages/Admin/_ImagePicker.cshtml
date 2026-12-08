@@ -1,0 +1,52 @@
+@model ContentBackend.Web.Models.ImagePickerField
+@* One image field. admin.js wires every [data-image-field] on the page separately,
+   so a page may hold as many of these as it needs. *@
+<div class="afield" data-image-field>
+    <label for="@Model.Id">@Model.Label</label>
+    <div class="img-picker">
+        <div class="img-picker__preview" data-image-preview>
+            @if (!string.IsNullOrWhiteSpace(Model.Value))
+            {
+                <img src="@Model.Value" alt="" />
+            }
+            else
+            {
+                <span class="muted">Preview</span>
+            }
+        </div>
+        <div class="img-picker__controls">
+            <input id="@Model.Id" name="@Model.Name" value="@Model.Value" data-image-input placeholder="@Model.Placeholder" />
+            <div class="img-picker__actions">
+                <label class="abtn" style="cursor:pointer;">
+                    Upload from computer
+                    <input type="file" accept="image/*" data-image-upload hidden />
+                </label>
+                <button type="button" class="abtn" data-image-library-toggle>Pick from library</button>
+                <button type="button" class="abtn abtn--danger" data-image-clear>Remove</button>
+            </div>
+            <span class="muted" data-image-status style="font-size:0.8rem;min-height:1em;"></span>
+            @if (!string.IsNullOrWhiteSpace(Model.Hint))
+            {
+                <span class="muted" style="font-size:0.8rem;">@Model.Hint</span>
+            }
+        </div>
+    </div>
+
+    <div class="img-picker__library" data-image-library hidden>
+        @if (Model.Library.Count == 0)
+        {
+            <p class="muted" style="font-size:0.85rem;margin:0.6rem 0 0;">The library is empty. Upload an image above or add one in the Media section.</p>
+        }
+        else
+        {
+            <div class="media-grid" style="margin-top:0.8rem;">
+                @foreach (var m in Model.Library)
+                {
+                    <button type="button" class="img-lib-item" data-image-pick="@m.Url" title="@m.OriginalName">
+                        <img src="@m.Url" alt="@m.OriginalName" loading="lazy" />
+                    </button>
+                }
+            </div>
+        }
+    </div>
+</div>

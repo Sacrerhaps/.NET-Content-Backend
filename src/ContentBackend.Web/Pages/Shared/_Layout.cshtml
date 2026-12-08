@@ -1,0 +1,221 @@
+@using Microsoft.EntityFrameworkCore
+@inject ContentBackend.Web.Services.SiteSettingsService Settings
+@inject ContentBackend.Web.Data.ApplicationDbContext Db
+@inject ContentBackend.Web.Services.ContentLocalizer Loc
+@inject ContentBackend.Web.Services.SectionContentService Slots
+@inject ILoggerFactory Loggers
+@{
+    var culture = CultureContext.Current(Context);
+    var currentPath = Context.Request.Path.HasValue ? Context.Request.Path.Value! : "/";
+    // The menu entry for the page being read stays lit, sub-pages included (a product
+    // under /products lights Products). The path here has no culture prefix.
+    bool IsCurrent(string path) =>
+        currentPath.Equals(path, StringComparison.OrdinalIgnoreCase)
+        || currentPath.StartsWith(path + "/", StringComparison.OrdinalIgnoreCase);
+    var contact = await Settings.GetContactAsync();
+    var brand = await Settings.GetBrandAsync();
+
+    var baseUrl = $"{Context.Request.Scheme}://{Context.Request.Host}";
+    var pageTitle = ViewData["Title"] is string vt ? $"{vt} · {brand.Name}" : $"{brand.Name} · {brand.Tagline}";
+    var seoDescription = ViewData["Description"] as string ?? $"{brand.Name}. {brand.Tagline}.";
+    var seoImage = ViewData["OgImage"] as string;
+    var seoImageAbs = string.IsNullOrEmpty(seoImage)
+        ? $"{baseUrl}/img/hero.png"
+        : (seoImage.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? seoImage : baseUrl + seoImage);
+    var canonical = baseUrl + SupportedCultures.BuildPath(culture, currentPath);
+    var dir = SupportedCultures.Direction(culture);
+
+    // hreflang, Open Graph and the language switcher name only the cultures visitors may
+    // see: a language joins them on its own once its copy is in (LanguageCoverage). The
+    // switcher is the same for a logged-in admin, so the header they review is the one
+    // visitors get; an admin previewing a closed language by address still sees it marked.
+    var publishedCultures = await Settings.PublishedCulturesAsync();
+    // The default language is the site itself, the other languages are extras laid over it,
+    // so the switcher lists only the extras. The language being read links back to the
+    // default: a second click on ES returns to the English page.
+    var switcherCultures = SupportedCultures.All
+        .Where(c => c != SupportedCultures.Default && (publishedCultures.Contains(c) || c == culture))
+        .ToList();
+    // A site page the panel has hidden loses every link to it (menu, footer), for admins
+    // too, so the header they see is the one visitors get; they open it from the Pages screen.
+    var hiddenPages = await Settings.HiddenPagesAsync();
+    bool Shown(string path) => ContentBackend.Web.Infrastructure.SitePageVisibility.PageForPath(path) is not { } page || !hiddenPages.Contains(page);
+    // Menu and footer words come from the shared slots, so every language has its own.
+    var ui = await Slots.PageAsync(ContentBackend.Web.Data.SectionSlots.SharedKey);
+    var navItems = new (string Path, string Label)[]
+    {
+        ("/products", ui["nav.products"]),
+        ("/about", ui["nav.about"]),
+        ("/contact", ui["nav.contact"]),
+    }.Where(item => Shown(item.Path)).ToArray();
+
+    // Published pages, split by where their editor put them. One read per request for two
+    // placements, only the columns the links need, published rows only, capped, untracked.
+    var menuPages = new List<(string Url, string Label, bool Current)>();
+    var footerPages = new List<(string Url, string Label)>();
+    try
+    {
+        var rows = await Db.ContentPages
+            .AsNoTracking()
+            .Where(p => p.IsPublished && p.Placement != ContentBackend.Web.Data.PagePlacements.Hidden)
+            .OrderBy(p => p.NavOrder).ThenBy(p => p.Title)
+            .Select(p => new { p.Id, p.Slug, p.Title, p.Placement })
+            .Take(ContentBackend.Web.Pages.Admin.PagesModel.FooterLinkLimit)
+            .ToListAsync();
+
+        foreach (var row in rows)
+        {
+            var url = Html.Local("/p/" + row.Slug);
+            var label = Loc.T(ContentTypes.Page, row.Id, "Title", row.Title);
+            if (ContentBackend.Web.Data.PagePlacements.Normalize(row.Placement) == ContentBackend.Web.Data.PagePlacements.Menu)
+            {
+                menuPages.Add((url, label, IsCurrent("/p/" + row.Slug)));
+            }
+            else
+            {
+                footerPages.Add((url, label));
+            }
+        }
+    }
+    catch (Exception ex)
+    {
+        // The footer and the menu are on every page, including the error page. A database
+        // hiccup must cost these links, not the whole response, the way SiteSettingsService
+        // degrades.
+        Loggers.CreateLogger("ContentBackend.Web.Layout").LogWarning(ex, "Could not load site pages.");
+    }
+}
+<!DOCTYPE html>
+<html lang="@culture" dir="@dir">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <title>@pageTitle</title>
+    <meta name="description" content="@seoDescription" />
+    <link rel="canonical" href="@canonical" />
+    @foreach (var c in publishedCultures)
+    {
+        <link rel="alternate" hreflang="@c" href="@(baseUrl + SupportedCultures.BuildPath(c, currentPath))" />
+    }
+    <link rel="alternate" hreflang="x-default" href="@(baseUrl + SupportedCultures.BuildPath(SupportedCultures.Default, currentPath))" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="@brand.Name" />
+    <meta property="og:title" content="@pageTitle" />
+    <meta property="og:description" content="@seoDescription" />
+    <meta property="og:url" content="@canonical" />
+    <meta property="og:image" content="@seoImageAbs" />
+    <meta property="og:locale" content="@SupportedCultures.OpenGraphLocale(culture)" />
+    @foreach (var c in publishedCultures.Where(other => other != culture))
+    {
+        <meta property="og:locale:alternate" content="@SupportedCultures.OpenGraphLocale(c)" />
+    }
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="stylesheet" href="/css/site.css" asp-append-version="true" />
+    @await RenderSectionAsync("Head", required: false)
+</head>
+<body>
+    <header class="site-header">
+        <div class="site-header__inner">
+            <a class="brand" href='@Html.Local("/")'>
+                <span class="brand__name">@brand.Name</span>
+                <span class="brand__tagline">@brand.Tagline</span>
+            </a>
+            <nav class="site-nav" aria-label="Main">
+                @foreach (var item in navItems)
+                {
+                    <a class="site-nav__link" href="@Html.Local(item.Path)" aria-current="@(IsCurrent(item.Path) ? "page" : null)">@item.Label</a>
+                }
+                @* Pages the editor placed "in the top menu", after the fixed entries. *@
+                @foreach (var entry in menuPages)
+                {
+                    <a class="site-nav__link" href="@entry.Url" aria-current="@(entry.Current ? "page" : null)">@entry.Label</a>
+                }
+            </nav>
+            @if (switcherCultures.Count > 0)
+            {
+                <div class="lang-switch" aria-label="Languages">
+                    @foreach (var c in switcherCultures)
+                    {
+                        var isActive = string.Equals(c, culture, StringComparison.OrdinalIgnoreCase);
+                        <a class="lang-switch__link @(isActive ? "is-active" : null)"
+                           href="@SupportedCultures.BuildPath(isActive ? SupportedCultures.Default : c, currentPath)"
+                           hreflang="@(isActive ? SupportedCultures.Default : c)"
+                           aria-current="@(isActive ? "true" : null)">@SupportedCultures.SwitcherLabel(c)</a>
+                    }
+                </div>
+            }
+        </div>
+    </header>
+
+    <main id="content">
+        @RenderBody()
+    </main>
+
+    <footer class="site-footer">
+        <div class="shell site-footer__top">
+            <div>
+                <span class="site-footer__brand">@brand.Name</span>
+                <span class="site-footer__note">@brand.Tagline</span>
+                @if (!string.IsNullOrEmpty(contact.Email) || !string.IsNullOrEmpty(contact.Phone))
+                {
+                    <span class="site-footer__note">
+                        @if (!string.IsNullOrEmpty(contact.Email))
+                        {
+                            <a href="mailto:@contact.Email">@contact.Email</a>
+                        }
+                        @if (!string.IsNullOrEmpty(contact.Email) && !string.IsNullOrEmpty(contact.Phone))
+                        {
+                            <text> · </text>
+                        }
+                        @if (!string.IsNullOrEmpty(contact.Phone))
+                        {
+                            <a href="@contact.PhoneHref">@contact.Phone</a>
+                        }
+                    </span>
+                }
+            </div>
+            @if (footerPages.Count > 0)
+            {
+                @* No published page, no column: an empty heading would promise links that
+                   are not there. *@
+                <nav class="site-footer__pages" aria-label="@ui["footer.pages"]">
+                    <span class="site-footer__col-title">@ui["footer.pages"]</span>
+                    @foreach (var entry in footerPages)
+                    {
+                        <a href="@entry.Url">@entry.Label</a>
+                    }
+                </nav>
+            }
+        </div>
+        <div class="shell site-footer__bar">
+            @{
+                var footerWa = string.IsNullOrWhiteSpace(contact.WhatsApp)
+                    ? null
+                    : "https://wa.me/" + new string(contact.WhatsApp.Where(char.IsDigit).ToArray());
+                var footerSocial = new (string Name, string? Url)[]
+                {
+                    ("WhatsApp", footerWa),
+                    ("Instagram", contact.Instagram),
+                    ("X", contact.Twitter),
+                    ("LinkedIn", contact.LinkedIn),
+                    ("Facebook", contact.Facebook),
+                }.Where(s => !string.IsNullOrWhiteSpace(s.Url)).ToArray();
+            }
+            @* Only the social links that have an address; an icon that goes nowhere would
+               tell the visitor something untrue. *@
+            <span class="site-footer__social">
+                @foreach (var (name, url) in footerSocial)
+                {
+                    <a href="@url" target="_blank" rel="noopener">@name</a>
+                }
+            </span>
+            <span class="site-footer__note">@ui["footer.note"]</span>
+            @* The year and name are a Latin run; on an Arabic page it is isolated left to
+               right, or the bidi algorithm reorders it. *@
+            <span class="site-footer__copy" dir="@(dir == "rtl" ? "ltr" : null)">© @DateTime.UtcNow.Year @brand.Name</span>
+        </div>
+    </footer>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

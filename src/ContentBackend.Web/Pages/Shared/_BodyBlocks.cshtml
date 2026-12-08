@@ -1,0 +1,23 @@
+@model IEnumerable<ContentBackend.Web.Infrastructure.TextBlocks.ContentBlock>
+@* The one renderer for a free-text body: paragraphs, inline images and section headings.
+   The same three-way switch in every page that prints a body would drift when TextBlocks
+   learns a new block kind; here a new kind has one place to be taught. *@
+@foreach (var block in Model)
+{
+    if (block.Kind == ContentBackend.Web.Infrastructure.TextBlocks.BlockKind.Image)
+    {
+        <figure class="post__figure"><img src="@block.Value" alt="" loading="lazy" decoding="async" /></figure>
+    }
+    else if (block.Kind == ContentBackend.Web.Infrastructure.TextBlocks.BlockKind.Heading)
+    {
+        if (!string.IsNullOrWhiteSpace(block.Eyebrow))
+        {
+            <p class="eyebrow">@block.Eyebrow</p>
+        }
+        <h2 class="section__title">@block.Value</h2>
+    }
+    else
+    {
+        <p>@ContentBackend.Web.Infrastructure.TextBlocks.Inline(block.Value)</p>
+    }
+}

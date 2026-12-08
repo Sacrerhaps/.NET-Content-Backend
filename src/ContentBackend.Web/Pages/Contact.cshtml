@@ -1,0 +1,139 @@
+@page
+@model ContactModel
+@inject SiteSettingsService Settings
+@inject SectionContentService Slots
+@{
+    var slots = await Slots.PageAsync("contact");
+    var culture = System.Globalization.CultureInfo.CurrentCulture.TwoLetterISOLanguageName;
+    string L(string en, string es, string tr) => culture switch
+    {
+        "es" => es,
+        "tr" => tr,
+        _ => en,
+    };
+
+    ViewData["Title"] = slots["hero.title"];
+    ViewData["Description"] = slots["hero.lead"];
+    var contact = await Settings.GetContactAsync();
+    var waDigits = string.IsNullOrEmpty(contact.WhatsApp) ? null : new string(contact.WhatsApp.Where(char.IsDigit).ToArray());
+
+    // Every detail of the closing line is optional in the panel, so the parts are gathered
+    // first and the paragraph is skipped when nothing survives.
+    // A null Href marks a part that is plain editor text and must be printed escaped.
+    var asideParts = new List<(string? Href, string Label, bool NewTab)>();
+    if (!string.IsNullOrEmpty(contact.Email)) { asideParts.Add(("mailto:" + contact.Email, contact.Email, false)); }
+    if (contact.PhoneHref is { } phoneHref) { asideParts.Add((phoneHref, contact.Phone!, false)); }
+    if (waDigits is not null) { asideParts.Add(("https://wa.me/" + waDigits, "WhatsApp", true)); }
+    if (!string.IsNullOrEmpty(contact.Address)) { asideParts.Add((null, contact.Address, false)); }
+}
+
+@await Html.PartialAsync("_PageHero", new ContentBackend.Web.Models.PageHeader
+{
+    Title = slots["hero.title"],
+    Lead = slots["hero.lead"],
+})
+
+<section class="section">
+    <div class="shell contact">
+        <div class="contact__card">
+            <h2 class="contact__title">@slots["form.contact.title"]</h2>
+            @if (Model.Result == ContactModel.Sent.Contact)
+            {
+                <p class="alert alert--ok">@slots["form.thanks"]</p>
+            }
+            <form method="post" asp-page-handler="Contact" class="form" novalidate>
+                <div class="hp" aria-hidden="true">
+                    <label>Leave empty<input asp-for="Contact.Website" tabindex="-1" autocomplete="off" /></label>
+                </div>
+                <div class="field">
+                    <label asp-for="Contact.Name">@L("Name", "Nombre", "Ad")</label>
+                    <input asp-for="Contact.Name" autocomplete="name" />
+                    <span asp-validation-for="Contact.Name" class="field__error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Contact.Email">@L("Email", "Correo", "E-posta")</label>
+                    <input asp-for="Contact.Email" type="email" autocomplete="email" />
+                    <span asp-validation-for="Contact.Email" class="field__error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Contact.Phone">@L("Phone", "Teléfono", "Telefon")</label>
+                    <input asp-for="Contact.Phone" type="tel" autocomplete="tel" />
+                    <span asp-validation-for="Contact.Phone" class="field__error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Contact.Message">@L("Message", "Mensaje", "Mesaj")</label>
+                    <textarea asp-for="Contact.Message" rows="4"></textarea>
+                    <span asp-validation-for="Contact.Message" class="field__error"></span>
+                </div>
+                <button class="btn" type="submit">@L("Send", "Enviar", "Gönder")</button>
+            </form>
+        </div>
+
+        <div class="contact__card" id="quote">
+            <h2 class="contact__title">@slots["form.quote.title"]</h2>
+            @if (Model.Result == ContactModel.Sent.Quote)
+            {
+                <p class="alert alert--ok">@slots["form.thanks"]</p>
+            }
+            <form method="post" asp-page-handler="Quote" class="form" novalidate>
+                <div class="hp" aria-hidden="true">
+                    <label>Leave empty<input asp-for="Quote.Website" tabindex="-1" autocomplete="off" /></label>
+                </div>
+                <div class="field">
+                    <label asp-for="Quote.Company">@L("Company", "Empresa", "Şirket")</label>
+                    <input asp-for="Quote.Company" autocomplete="organization" />
+                    <span asp-validation-for="Quote.Company" class="field__error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Quote.Name">@L("Name", "Nombre", "Ad")</label>
+                    <input asp-for="Quote.Name" autocomplete="name" />
+                    <span asp-validation-for="Quote.Name" class="field__error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Quote.Email">@L("Email", "Correo", "E-posta")</label>
+                    <input asp-for="Quote.Email" type="email" autocomplete="email" />
+                    <span asp-validation-for="Quote.Email" class="field__error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Quote.Product">@L("Product (optional)", "Producto (opcional)", "Ürün (isteğe bağlı)")</label>
+                    <input asp-for="Quote.Product" autocomplete="off" />
+                    <span asp-validation-for="Quote.Product" class="field__error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Quote.Location">@L("City / Country", "Ciudad / País", "Şehir / Ülke")</label>
+                    <input asp-for="Quote.Location" autocomplete="off" />
+                    <span asp-validation-for="Quote.Location" class="field__error"></span>
+                </div>
+                <div class="field">
+                    <label asp-for="Quote.Message">@L("Message", "Mensaje", "Mesaj")</label>
+                    <textarea asp-for="Quote.Message" rows="3"></textarea>
+                    <span asp-validation-for="Quote.Message" class="field__error"></span>
+                </div>
+                <button class="btn" type="submit">@L("Send request", "Enviar solicitud", "Gönder")</button>
+            </form>
+        </div>
+
+        @if (asideParts.Count > 0)
+        {
+            <p class="contact__aside">
+                @for (var i = 0; i < asideParts.Count; i++)
+                {
+                    var part = asideParts[i];
+                    if (i > 0) { <span> · </span> }
+                    if (part.Href is null)
+                    {
+                        <text>@part.Label</text>
+                    }
+                    else if (part.NewTab)
+                    {
+                        <a href="@part.Href" target="_blank" rel="noopener">@part.Label</a>
+                    }
+                    else
+                    {
+                        <a href="@part.Href">@part.Label</a>
+                    }
+                }
+            </p>
+        }
+    </div>
+</section>

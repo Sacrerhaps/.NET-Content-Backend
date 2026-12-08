@@ -1,0 +1,32 @@
+@page
+@model ContentBackend.Web.Pages.Admin.ForgotModel
+@{
+    ViewData["Title"] = "Password reset";
+    Layout = "_AdminAuthLayout";
+}
+
+<div class="auth-card">
+    <h1 class="auth-card__brand">Content Backend<span>Admin</span></h1>
+
+    @if (Model.Sent)
+    {
+        <p class="auth-card__sub">If your email address is registered, we sent a link to reset your password. Check your inbox.</p>
+        <a class="abtn abtn--primary" href="/admin/login">Back to sign in</a>
+    }
+    else
+    {
+        <p class="auth-card__sub">Enter your email address and we will send a link to reset your password.</p>
+        <form method="post">
+            <div asp-validation-summary="ModelOnly" class="aerror"></div>
+            <div class="afield">
+                <label asp-for="Input.Email">Email</label>
+                @* type="text", not "email": see the sign-in page. *@
+                <input asp-for="Input.Email" type="text" inputmode="email"
+                       autocomplete="username" spellcheck="false" autocapitalize="none" autofocus />
+                <span asp-validation-for="Input.Email" class="aerror"></span>
+            </div>
+            <button type="submit" class="abtn abtn--primary">Send reset link</button>
+        </form>
+        <p class="auth-card__alt"><a href="/admin/login">Back to sign in</a></p>
+    }
+</div>

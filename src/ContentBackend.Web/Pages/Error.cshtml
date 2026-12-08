@@ -1,0 +1,28 @@
+@page
+@model ErrorModel
+@inject ContentBackend.Web.Services.SiteSettingsService SiteSettings
+@{
+    ViewData["Title"] = Model.Copy.Title;
+    // The settings read never throws (an unreachable database reads as "nothing hidden"),
+    // so this page still renders when the failure it reports is the database itself.
+    var contactShown = !(await SiteSettings.HiddenPagesAsync()).Contains("contact");
+}
+
+@section Head {
+    <meta name="robots" content="noindex, follow" />
+}
+
+<section class="section--center">
+    <div class="shell error-page">
+        <p class="eyebrow">@Model.StatusLabel</p>
+        <h1 class="error-page__title">@Model.Copy.Heading</h1>
+        <p class="error-page__text">@Model.Copy.Body</p>
+        <div class="error-page__actions">
+            <a class="btn" href='@Html.Local("/")'>@Model.Copy.HomeLabel<span class="btn__icon" aria-hidden="true">&rarr;</span></a>
+            @if (contactShown)
+            {
+                <a class="error-page__link" href='@Html.Local("/contact")'>@Model.Copy.ContactLabel</a>
+            }
+        </div>
+    </div>
+</section>

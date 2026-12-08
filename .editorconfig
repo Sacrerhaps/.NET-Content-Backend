@@ -1,0 +1,39 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+
+[*.{cs,csx}]
+indent_size = 4
+# File-scoped namespaces, var when the type is apparent, and expression bodies
+# are the house style; analyzers enforce the rest.
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_using_directive_placement = outside_namespace:warning
+dotnet_sort_system_directives_first = true
+dotnet_style_qualification_for_field = false:warning
+dotnet_style_qualification_for_property = false:warning
+
+# Logging micro-optimizations (LoggerMessage source-gen delegates, deferred
+# argument evaluation) are not warranted on this app's cold, low-frequency log
+# paths; keeping them as hints avoids ceremony that fights the minimal-code bar.
+dotnet_diagnostic.CA1848.severity = suggestion
+dotnet_diagnostic.CA1873.severity = suggestion
+
+[*.{cshtml,razor}]
+indent_size = 4
+
+[*.{json,js,css,html,yml,yaml}]
+indent_size = 2
+
+[*.csproj]
+indent_size = 2
+
+# Generated EF Core migrations are machine-authored; keep analyzers off them so
+# the strict warnings-as-errors bar never trips on scaffolded code.
+[**/Migrations/*.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none

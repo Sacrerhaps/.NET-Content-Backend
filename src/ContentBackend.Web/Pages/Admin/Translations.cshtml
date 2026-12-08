@@ -1,0 +1,76 @@
+@page
+@model ContentBackend.Web.Pages.Admin.TranslationsModel
+@{
+    ViewData["Title"] = "Translations";
+    string LangName(string c) => c switch { "en" => "English", "es" => "Spanish", "tr" => "Turkish", "ar" => "Arabic", _ => c.ToUpperInvariant() };
+    string StatusChip(TranslationsModel.CultureStatus s) =>
+        s.Filled == 0 ? "chip chip--muted" : s.Filled < s.Total ? "chip chip--warn" : "chip chip--ok";
+    var anyRows = Model.Groups.Any(g => g.Items.Count > 0);
+}
+
+<p class="muted" style="margin-top:0;max-width:72ch;">English is the base language of the site, and content is written in it first. Here you translate each item into Spanish, Turkish and Arabic. Click a language and fill in the fields; fields left untranslated show in English on the site. Only content that is published on the site is listed.</p>
+
+<p class="muted" style="margin:.5rem 0 0;font-size:.82rem;">
+    <span class="chip chip--ok">Done</span> every field is translated &nbsp;
+    <span class="chip chip--warn">Partial</span> some fields are still in English &nbsp;
+    <span class="chip chip--muted">None</span> no translation yet
+</p>
+
+@if (Model.AllEmpty)
+{
+    <div class="admin-table-wrap" style="margin-top:1.4rem;"><p class="admin-empty">First add and publish content under Products or Pages; only content that is published on the site is listed here.</p></div>
+}
+else
+{
+    <div style="display:flex;gap:.5rem;margin:1.2rem 0 .4rem;">
+        <a class="abtn @(Model.MissingOnly ? null : "abtn--primary")" href="/admin/translations">All</a>
+        <a class="abtn @(Model.MissingOnly ? "abtn--primary" : null)" href="/admin/translations?missingOnly=true">Missing only</a>
+    </div>
+
+    @if (Model.MissingOnly && !anyRows)
+    {
+        <div class="admin-table-wrap" style="margin-top:1rem;"><p class="admin-empty">No missing translations. All content is complete in every language.</p></div>
+    }
+
+    @foreach (var group in Model.Groups)
+    {
+        @if (group.Items.Count > 0)
+        {
+            <h2 style="font-weight:500;margin:1.8rem 0 .6rem;">@group.Title</h2>
+            <div class="admin-table-wrap" style="margin-bottom:1rem;">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Content</th>
+                            @foreach (var culture in Model.Cultures)
+                            {
+                                <th style="text-align:center;">@LangName(culture)</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in group.Items)
+                        {
+                            <tr>
+                                <td><strong>@item.Label</strong></td>
+                                @foreach (var st in item.Cultures)
+                                {
+                                    <td style="text-align:center;">
+                                        <a class="abtn" style="justify-content:center;min-width:66px;" href="/admin/translations/edit?type=@item.Type&id=@item.Id&culture=@st.Culture" title="Edit the @LangName(st.Culture) translation">
+                                            <span class="@StatusChip(st)">@st.Filled/@st.Total</span>
+                                        </a>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else if (!Model.MissingOnly)
+        {
+            <h2 style="font-weight:500;margin:1.8rem 0 .6rem;">@group.Title</h2>
+            <p class="muted" style="margin:0 0 1rem;">@group.Empty</p>
+        }
+    }
+}

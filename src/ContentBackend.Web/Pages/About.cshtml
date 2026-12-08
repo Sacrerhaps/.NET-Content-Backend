@@ -1,0 +1,25 @@
+@page
+@inject SectionContentService Slots
+@{
+    var s = await Slots.PageAsync("about");
+    ViewData["Title"] = s["hero.title"];
+    ViewData["Description"] = s["hero.lead"];
+}
+
+@await Html.PartialAsync("_PageHero", new ContentBackend.Web.Models.PageHeader
+{
+    Title = s["hero.title"],
+    Lead = s["hero.lead"],
+})
+
+<article class="section">
+    @if (!string.IsNullOrWhiteSpace(s["cover.image"]))
+    {
+        <figure class="page-banner"><img src="@s["cover.image"]" alt="" loading="lazy" decoding="async" /></figure>
+    }
+    <div class="shell post">
+        <div class="prose post__prose">
+            @await Html.PartialAsync("_BodyBlocks", TextBlocks.Blocks(s["body"]))
+        </div>
+    </div>
+</article>
