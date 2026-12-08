@@ -10,6 +10,10 @@ This repository holds the backend and the panel. It also holds a small neutral p
 
 I later built a larger panel on the same stack for a shop: [.NET Commerce Backend](https://github.com/Sacrerhaps/.NET-Commerce-Backend). Its README compares the two.
 
+![Admin page editor with a vetted template and its text fields](docs/images/admin-page-editor.png)
+
+![Translation screen with the English source beside the Spanish text](docs/images/admin-translations.png)
+
 ## Why it exists
 
 A site with a few dozen pages is usually one of two things. It is hard-coded, so every wording change goes through a developer. Or it sits on a page builder, and sooner or later someone drags a section somewhere that breaks the layout.
