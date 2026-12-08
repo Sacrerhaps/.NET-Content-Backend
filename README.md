@@ -1,6 +1,6 @@
 # .NET Content Backend
 
-[![CI](https://github.com/Sacrerhaps/dotnet-content-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/Sacrerhaps/dotnet-content-backend/actions/workflows/ci.yml)
+[![CI](https://github.com/Sacrerhaps/.NET-Content-Backend/actions/workflows/ci.yml/badge.svg)](https://github.com/Sacrerhaps/.NET-Content-Backend/actions/workflows/ci.yml)
 
 Runs in production at https://medioro.es (public site; the admin panel is behind login).
 
