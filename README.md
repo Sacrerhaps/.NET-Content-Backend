@@ -8,6 +8,8 @@ An ASP.NET Core Razor Pages backend and admin panel for a small multi-language s
 
 This repository holds the backend and the panel. It also holds a small neutral public site, a fictional ceramics studio, so the panel has something to edit and preview.
 
+I later built a larger panel on the same stack for a shop: [.NET Commerce Backend](https://github.com/Sacrerhaps/.NET-Commerce-Backend). Its README compares the two.
+
 ## Why it exists
 
 A site with a few dozen pages is usually one of two things. It is hard-coded, so every wording change goes through a developer. Or it sits on a page builder, and sooner or later someone drags a section somewhere that breaks the layout.
